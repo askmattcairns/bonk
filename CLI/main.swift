@@ -3,10 +3,29 @@ import Foundation
 
 let usage = """
     usage: bonk "text" [-p Project]   add an Entry now (Project defaults to the last used)
+           bonk later "text" [-p Project]
+                                      add a Thought to the Inbox (Project optional)
            bonk today                 print today's Log
+           bonk inbox                 list Kept Thoughts
            bonk --version
 
     """
+
+/// Splits `arguments` into the text and an optional `-p`/`--project` Project.
+func textAndProject(_ arguments: ArraySlice<String>) -> (text: String, project: String?) {
+    var words: [String] = []
+    var project: String?
+    var rest = arguments
+    while let argument = rest.popFirst() {
+        if argument == "-p" || argument == "--project" {
+            guard let name = rest.popFirst() else { fail("bonk: \(argument) needs a Project name", code: 64) }
+            project = name
+        } else {
+            words.append(argument)
+        }
+    }
+    return (words.joined(separator: " "), project)
+}
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
     FileHandle.standardError.write(Data((message.hasSuffix("\n") ? message : message + "\n").utf8))
@@ -42,22 +61,21 @@ do {
                 print("\(time.project.padding(toLength: width, withPad: " ", startingAt: 0))  \(time.rounded)")
             }
         }
-    default:
-        var words: [String] = []
-        var project: String?
-        var rest = arguments[...]
-        while let argument = rest.popFirst() {
-            if argument == "-p" || argument == "--project" {
-                guard let name = rest.popFirst() else { fail("bonk: \(argument) needs a Project name", code: 64) }
-                project = name
-            } else {
-                words.append(argument)
-            }
+    case "later":
+        let (text, project) = textAndProject(arguments.dropFirst())
+        if project != nil { warn(try folder.projects().unparsedLines, in: "projects.md") }
+        print(try folder.addThought(text, project: project))
+    case "inbox" where arguments.count == 1:
+        let inbox = try folder.inbox()
+        warn(inbox.unparsedLines, in: "inbox.md")
+        for thought in inbox.kept {
+            print(thought)
         }
+    default:
+        let (text, project) = textAndProject(arguments[...])
         let projects = try folder.projects()
         warn(projects.unparsedLines, in: "projects.md")
-        let entry = try folder.addEntry(words.joined(separator: " "), project: project)
-        print(entry)
+        print(try folder.addEntry(text, project: project))
     }
 } catch {
     fail("bonk: \(error.localizedDescription)")

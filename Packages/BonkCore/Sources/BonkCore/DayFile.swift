@@ -1,12 +1,18 @@
 import Foundation
 
 /// A local calendar date: one day file, `YYYY-MM-DD.md`.
-struct Day: Hashable, Comparable {
-    let year: Int
-    let month: Int
-    let day: Int
+public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
+    public let year: Int
+    public let month: Int
+    public let day: Int
 
-    init(_ date: Date, in calendar: Calendar) {
+    public init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    public init(_ date: Date, in calendar: Calendar) {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         year = parts.year!
         month = parts.month!
@@ -23,10 +29,15 @@ struct Day: Hashable, Comparable {
     }
 
     var fileName: String {
-        String(format: "%04d-%02d-%02d.md", year, month, day)
+        "\(self).md"
     }
 
-    static func < (lhs: Day, rhs: Day) -> Bool {
+    /// `YYYY-MM-DD`.
+    public var description: String {
+        String(format: "%04d-%02d-%02d", year, month, day)
+    }
+
+    public static func < (lhs: Day, rhs: Day) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
 }

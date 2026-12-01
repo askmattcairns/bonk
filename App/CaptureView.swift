@@ -1,13 +1,26 @@
 import BonkCore
 import SwiftUI
 
-/// The state of one capture: the line being typed and the Project it goes to.
+/// The state of one capture: the line being typed, whether it is an Entry or
+/// a Thought, and the Project it goes to.
 @MainActor
 @Observable
 final class CaptureModel {
+    enum Mode { case entry, thought }
+
     var text = ""
+    /// Tab toggles it.
+    var mode = Mode.entry {
+        didSet {
+            query = ""
+            isPicking = false
+        }
+    }
+    /// The Entry's Project: required, the last used by default.
     var project: String
-    /// Typed into the picker to filter the Project list; Tab switches to it.
+    /// The Thought's Project: optional, none by default.
+    var thoughtProject: String?
+    /// Typed into the picker to filter the Project list; Shift-Tab switches to it.
     var query = "" { didSet { highlighted = 0 } }
     var highlighted = 0
     var isPicking = false
@@ -38,24 +51,48 @@ final class CaptureModel {
 
     var matches: [Project] { projectList?.matching(query) ?? [] }
 
+    /// The Project the capture will be recorded with; nil is a Thought with no Project.
+    var currentProject: String? { mode == .entry ? project : thoughtProject }
+
+    /// The picker's rows. In Thought mode an unfiltered list starts with "No Project" (nil).
+    var options: [String?] {
+        let names: [String?] = matches.map(\.name)
+        return mode == .thought && query.trimmingCharacters(in: .whitespaces).isEmpty ? [nil] + names : names
+    }
+
+    func toggleMode() {
+        mode = mode == .entry ? .thought : .entry
+        error = nil
+    }
+
     func moveHighlight(by step: Int) {
-        let count = matches.count
+        let count = options.count
         guard count > 0 else { return }
         highlighted = (highlighted + step + count) % count
     }
 
     /// Takes the highlighted match as the Project and goes back to the text.
     func choose() {
-        let matches = matches
-        if matches.indices.contains(highlighted) { project = matches[highlighted].name }
+        let options = options
+        if options.indices.contains(highlighted) {
+            switch mode {
+            case .entry: project = options[highlighted] ?? project
+            case .thought: thoughtProject = options[highlighted]
+            }
+        }
         query = ""
         isPicking = false
     }
 
-    /// Return in the text field: records the Entry (blank text is fine) and closes.
+    /// Return in the text field: records the Entry (blank text is fine) or the
+    /// Thought (text required) and closes.
     func record() {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try folder.addEntry(text.trimmingCharacters(in: .whitespacesAndNewlines), project: project)
+            switch mode {
+            case .entry: try folder.addEntry(text, project: project)
+            case .thought: try folder.addThought(text, project: thoughtProject)
+            }
             dismiss()
         } catch {
             self.error = error.localizedDescription
@@ -72,7 +109,9 @@ struct CaptureView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                TextField("What are you working on?", text: $model.text)
+                modeBadge
+                TextField(model.mode == .entry ? "What are you working on?" : "What's for later?",
+                          text: $model.text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 20))
                     .focused($focus, equals: .text)
@@ -87,7 +126,9 @@ struct CaptureView: View {
             } else {
                 Text(model.isPicking
                      ? "Type to filter · ↑↓ to move · Return to choose · Esc to cancel"
-                     : "Return to record · Tab to change Project · Esc to cancel")
+                     : model.mode == .entry
+                     ? "Return to record · Tab for a Thought · ⇧Tab to change Project · Esc to cancel"
+                     : "Return to save for later · Tab for an Entry · ⇧Tab to set a Project · Esc to cancel")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -95,6 +136,10 @@ struct CaptureView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { DispatchQueue.main.async { focus = .text } }
+        .onChange(of: model.isPicking) { _, picking in
+            if picking && focus != .picker { focus = .picker }
+        }
+        .onChange(of: model.mode) { _, _ in focus = .text }
         .onChange(of: focus) { _, field in
             if field == .picker {
                 model.isPicking = true
@@ -104,8 +149,19 @@ struct CaptureView: View {
         }
     }
 
+    /// Which mode is active: a coloured label in front of the text field.
+    private var modeBadge: some View {
+        let isEntry = model.mode == .entry
+        return Label(isEntry ? "Entry" : "Thought", systemImage: isEntry ? "clock" : "lightbulb")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(isEntry ? Color.accentColor : Color.orange, in: Capsule())
+            .fixedSize()
+    }
+
     private var projectField: some View {
-        TextField(model.project, text: $model.query)
+        TextField(model.currentProject ?? "No Project", text: $model.query)
             .textFieldStyle(.roundedBorder)
             .frame(width: 150)
             .focused($focus, equals: .picker)
@@ -117,8 +173,9 @@ struct CaptureView: View {
 
     private var pickerList: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(model.matches.prefix(8).enumerated()), id: \.element.name) { index, project in
-                Text(project.name)
+            ForEach(Array(model.options.prefix(8).enumerated()), id: \.offset) { index, project in
+                Text(project ?? "No Project")
+                    .foregroundStyle(project == nil ? .secondary : .primary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(index == model.highlighted ? Color.accentColor.opacity(0.25) : .clear,
@@ -130,7 +187,7 @@ struct CaptureView: View {
                         focus = .text
                     }
             }
-            if model.matches.isEmpty {
+            if model.options.isEmpty {
                 Text("No Project matches “\(model.query)”").foregroundStyle(.secondary).padding(.horizontal, 8)
             }
         }

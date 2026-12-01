@@ -86,10 +86,20 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
         panel.setFrameOrigin(NSPoint(x: visible.midX - size.width / 2, y: visible.minY + visible.height * 0.62))
     }
 
-    /// Up and Down move the picker's highlight; a text field would otherwise eat them.
+    /// Tab toggles Entry/Thought mode and Shift-Tab opens the Project picker;
+    /// in the picker, Up and Down move the highlight (a text field would eat them).
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, let model = self.model, event.window === self.panel, model.isPicking else { return event }
+            guard let self, let model = self.model, event.window === self.panel else { return event }
+            let modifiers = event.modifierFlags.intersection([.shift, .command, .option, .control])
+            if Int(event.keyCode) == 48, !model.isPicking {   // tab
+                switch modifiers {
+                case []: model.toggleMode(); return nil
+                case .shift: model.isPicking = true; return nil
+                default: return event
+                }
+            }
+            guard model.isPicking else { return event }
             switch Int(event.keyCode) {
             case 125: model.moveHighlight(by: 1); return nil   // down arrow
             case 126: model.moveHighlight(by: -1); return nil  // up arrow
