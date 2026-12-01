@@ -9,7 +9,7 @@ public struct DataFolder: Sendable {
     public let url: URL
     public let calendar: Calendar
     public let settings: Settings
-    private let clock: @Sendable () -> Date
+    let clock: @Sendable () -> Date
 
     /// - Parameters:
     ///   - url: the data folder.
