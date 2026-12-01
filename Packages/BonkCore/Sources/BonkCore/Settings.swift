@@ -8,8 +8,8 @@ public struct Settings: Hashable, Sendable {
     public var bonkInterval: TimeInterval
     /// Idle or locked time after which the Mac counts as Away.
     public var awayThreshold: TimeInterval
-    /// Away time after which the next Bonk shows the Resume.
-    public var longBreakThreshold: TimeInterval
+    /// The Resume threshold: Away time after which the capture panel shows the Resume.
+    public var resumeThreshold: TimeInterval
     /// Where Project suggestions look for git repositories.
     public var scanRoot: String
     /// The global hotkey that opens the capture panel.
@@ -24,7 +24,7 @@ public struct Settings: Hashable, Sendable {
         workHours: WorkHours = WorkHours(),
         bonkInterval: TimeInterval = 60 * 60,
         awayThreshold: TimeInterval = 15 * 60,
-        longBreakThreshold: TimeInterval = 2 * 60 * 60,
+        resumeThreshold: TimeInterval = 2 * 60 * 60,
         scanRoot: String = "~/code",
         hotKey: HotKeyCombo = .default,
         dataFolder: String? = nil,
@@ -33,7 +33,7 @@ public struct Settings: Hashable, Sendable {
         self.workHours = workHours
         self.bonkInterval = bonkInterval
         self.awayThreshold = awayThreshold
-        self.longBreakThreshold = longBreakThreshold
+        self.resumeThreshold = resumeThreshold
         self.scanRoot = scanRoot
         self.hotKey = hotKey
         self.dataFolder = dataFolder
@@ -64,7 +64,7 @@ extension Settings {
         static let end = "workEnd"
         static let bonkInterval = "bonkIntervalMinutes"
         static let awayThreshold = "awayThresholdMinutes"
-        static let longBreakThreshold = "resumeThresholdMinutes"
+        static let resumeThreshold = "resumeThresholdMinutes"
         static let scanRoot = "scanRoot"
         static let hotKeyCode = "hotKeyCode"
         static let hotKeyModifiers = "hotKeyModifiers"
@@ -85,7 +85,7 @@ extension Settings {
         if let end = p.string(forKey: Key.end).flatMap(TimeOfDay.init(text:)) { workHours.end = end }
         if let minutes = p.minutes(Key.bonkInterval) { bonkInterval = minutes }
         if let minutes = p.minutes(Key.awayThreshold) { awayThreshold = minutes }
-        if let minutes = p.minutes(Key.longBreakThreshold) { longBreakThreshold = minutes }
+        if let minutes = p.minutes(Key.resumeThreshold) { resumeThreshold = minutes }
         if let root = p.string(forKey: Key.scanRoot), !root.isEmpty { scanRoot = root }
         if let code = p.object(forKey: Key.hotKeyCode) as? Int,
            let modifiers = p.object(forKey: Key.hotKeyModifiers) as? Int,
@@ -104,7 +104,7 @@ extension Settings {
         p.set(workHours.end.description, forKey: Key.end)
         p.set(Int(bonkInterval / 60), forKey: Key.bonkInterval)
         p.set(Int(awayThreshold / 60), forKey: Key.awayThreshold)
-        p.set(Int(longBreakThreshold / 60), forKey: Key.longBreakThreshold)
+        p.set(Int(resumeThreshold / 60), forKey: Key.resumeThreshold)
         p.set(scanRoot, forKey: Key.scanRoot)
         p.set(Int(hotKey.keyCode), forKey: Key.hotKeyCode)
         p.set(Int(hotKey.modifiers), forKey: Key.hotKeyModifiers)

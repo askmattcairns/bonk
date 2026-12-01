@@ -94,7 +94,7 @@ struct ResumeTests {
         fixture.write("2026-12-01.md", "- 09:40 [Admin] email\n- 12:00–12:45 away\n")
         let folder = DataFolder(
             url: fixture.url, clock: { [fixture] in fixture.now }, calendar: fixture.calendar,
-            settings: Settings(longBreakThreshold: 45 * 60))
+            settings: Settings(resumeThreshold: 45 * 60))
         #expect(try folder.isResumeDue())
     }
 

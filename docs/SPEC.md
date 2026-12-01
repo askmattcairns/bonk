@@ -165,6 +165,9 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 | `bonk today` | Prints today's Log with rough time per Project. |
 | `bonk review [YYYY-MM-DD]` | Prints a day's Review (default today). |
 | `bonk inbox` | Lists Kept Thoughts. |
+| `bonk resume` | Prints the Resume: the last Entry, each recently active Project's last Entry and its Kept Thoughts. |
+| `bonk standup` | Prints the Standup (markdown) for the previous working day. |
+| `bonk --version` | Prints Bonk's version. |
 
 The CLI reads the data folder from the app's preferences (domain `com.mattcairns.bonk`, see ADR 0002), or from `BONK_DIR` if set.
 
@@ -175,7 +178,7 @@ The CLI reads the data folder from the app's preferences (domain `com.mattcairns
 | Work hours | Mon–Fri 09:00–17:30 |
 | Bonk interval | 60 min |
 | Away threshold | 15 min idle or locked |
-| Long-break Resume threshold | 2 h Away |
+| Resume threshold | 2 h Away |
 | Hotkey | ⌃⌥Space |
 | Launch at login | On |
 | Git scan root | `~/code` |

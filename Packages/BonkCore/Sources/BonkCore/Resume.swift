@@ -75,7 +75,7 @@ extension DataFolder {
         guard let last = log.entries.last else { return true }
         let away = log.away + [ongoingAway()].compactMap { $0 }
         return away.contains {
-            $0.end > last.time && TimeInterval($0.minutes * 60) >= settings.longBreakThreshold
+            $0.end > last.time && TimeInterval($0.minutes * 60) >= settings.resumeThreshold
         }
     }
 

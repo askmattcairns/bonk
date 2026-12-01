@@ -33,7 +33,7 @@ struct SettingsTests {
             workHours: WorkHours(weekdays: [1, 7], start: TimeOfDay(hour: 7, minute: 15), end: TimeOfDay(hour: 22, minute: 5)),
             bonkInterval: 45 * 60,
             awayThreshold: 10 * 60,
-            longBreakThreshold: 3 * 60 * 60,
+            resumeThreshold: 3 * 60 * 60,
             scanRoot: "~/src",
             hotKey: HotKeyCombo(keyCode: 40, modifiers: HotKeyCombo.command | HotKeyCombo.shift, key: "K"),
             dataFolder: "~/Notes/Bonk",

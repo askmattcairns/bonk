@@ -43,7 +43,7 @@ struct SettingsView: View {
             Section("Bonks") {
                 MinutesField(title: "Bonk interval", seconds: settings.bonkInterval)
                 MinutesField(title: "Away after idle or locked for", seconds: settings.awayThreshold)
-                MinutesField(title: "Show the Resume after Away for", seconds: settings.longBreakThreshold)
+                MinutesField(title: "Show the Resume after Away for", seconds: settings.resumeThreshold)
                 LabeledContent("Hotkey") { HotKeyRecorder(hotKey: settings.hotKey) }
             }
             Section("Folders") {

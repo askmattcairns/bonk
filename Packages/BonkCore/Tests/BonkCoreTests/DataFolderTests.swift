@@ -52,7 +52,7 @@ struct DataFolderTests {
         #expect(settings.workHours.end == TimeOfDay(hour: 17, minute: 30))
         #expect(settings.bonkInterval == 60 * 60)
         #expect(settings.awayThreshold == 15 * 60)
-        #expect(settings.longBreakThreshold == 2 * 60 * 60)
+        #expect(settings.resumeThreshold == 2 * 60 * 60)
         #expect(settings.scanRoot == "~/code")
     }
 }
