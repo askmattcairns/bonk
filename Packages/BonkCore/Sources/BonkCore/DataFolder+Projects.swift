@@ -31,14 +31,33 @@ extension DataFolder {
     /// - Throws: `BonkError.invalidProjectName` if `name` can't be written as a
     ///   Project; `BonkError.projectExists` if a Project or Alias already has it,
     ///   archived Projects included.
+    ///   `BonkError.invalidRepoPath` or `BonkError.repoAlreadyLinked` for a bad `repos` path.
+    /// - Parameter repos: git repo paths to link straight away (accepting a Project suggestion).
     @discardableResult
-    public func addProject(_ name: String) throws -> Project {
-        let project = Project(name: try ProjectsFile.validName(name))
-        if try projects().project(named: project.name) != nil {
+    public func addProject(_ name: String, repos: [String] = []) throws -> Project {
+        let list = try projects()
+        let repos = try repos.map { try validRepo($0, in: list, for: nil) }
+        let project = Project(name: try ProjectsFile.validName(name), repos: repos)
+        if list.project(named: project.name) != nil {
             throw BonkError.projectExists(name)
         }
         try file(ProjectsFile.name).append(ProjectsFile.line(for: project))
         return project
+    }
+
+    /// `path` trimmed, if it can be written to `projects.md` and no Project other
+    /// than `project` links it (paths compared with `~` expanded).
+    private func validRepo(_ path: String, in list: ProjectList, for project: String?) throws -> String {
+        let repo = path.trimmingCharacters(in: .whitespaces)
+        guard !repo.isEmpty, !repo.contains(where: { ",()".contains($0) || $0.isNewline }) else {
+            throw BonkError.invalidRepoPath(path)
+        }
+        let normalized = Self.normalizedRepoPath(repo)
+        if let owner = list.projects.first(where: { $0.repos.map(Self.normalizedRepoPath).contains(normalized) }),
+           !(project.map(owner.answers(to:)) ?? false) {
+            throw BonkError.repoAlreadyLinked(repo, project: owner.name)
+        }
+        return repo
     }
 
     /// Links a git repo path to a Project, so its commits become Hints for it.
@@ -49,15 +68,7 @@ extension DataFolder {
     ///   `BonkError.repoAlreadyLinked` if another Project has the repo.
     @discardableResult
     public func linkRepo(_ path: String, to project: String) throws -> Project {
-        let repo = path.trimmingCharacters(in: .whitespaces)
-        guard !repo.isEmpty, !repo.contains(where: { ",()".contains($0) || $0.isNewline }) else {
-            throw BonkError.invalidRepoPath(path)
-        }
-        let list = try projects()
-        if let owner = list.projects.first(where: { $0.repos.contains(repo) }),
-           !owner.answers(to: project) {
-            throw BonkError.repoAlreadyLinked(repo, project: owner.name)
-        }
+        let repo = try validRepo(path, in: try projects(), for: project)
         return try changeProject(named: project) { current in
             current.repos.contains(repo) ? current : current.with(repos: current.repos + [repo])
         }

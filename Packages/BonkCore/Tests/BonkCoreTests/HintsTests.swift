@@ -26,6 +26,11 @@ final class FakeGit: GitHistory, @unchecked Sendable {
         }
     }
 
+    /// Makes `repo` one of the repos found under `root`.
+    func addRepo(_ repo: String, under root: String) {
+        lock.withLock { repos[root, default: []].append(repo) }
+    }
+
     func breakRepo(_ repo: String) {
         _ = lock.withLock { broken.insert(repo) }
     }

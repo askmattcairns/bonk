@@ -61,6 +61,16 @@ final class CaptureModel {
         self.error = error
     }
 
+    /// Repos I committed to today that no Project links, loaded in the background.
+    @ObservationIgnored private(set) lazy var suggestions = ProjectSuggestionsModel(folder: folder) { [weak self] in
+        self?.reloadProjects()
+    }
+
+    /// Re-reads `projects.md` for the picker, after a Project suggestion changed it.
+    func reloadProjects() {
+        projectList = (try? folder.projects()) ?? projectList
+    }
+
     var matches: [Project] { projectList?.matching(query) ?? [] }
 
     /// The Project the capture will be recorded with; nil is a Thought with no Project.
@@ -151,6 +161,9 @@ struct CaptureView: View {
             }
             if model.mode == .entry, !model.hints.isEmpty {
                 HintsList(hints: model.hints)
+            }
+            if model.mode == .entry {
+                ProjectSuggestionsList(model: model.suggestions)
             }
             if model.mode == .entry {
                 Toggle("Close the day with this Entry", isOn: $model.closesDay)

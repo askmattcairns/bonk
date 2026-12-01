@@ -138,6 +138,37 @@ struct GitLogTests {
         #expect(repos.map { $0.resolvingSymlinksInPath().path } == expected.map { $0.resolvingSymlinksInPath().path })
     }
 
+    @Test("through the data folder: repos under the scan root with my commits today and no Project are suggested")
+    func suggestionsEndToEnd() throws {
+        let sandbox = try Sandbox()
+        let code = sandbox.root.appendingPathComponent("code")
+        let linked = try sandbox.repo("code/bonk", email: me)
+        let fresh = try sandbox.repo("code/@org/fresh", email: me)
+        let old = try sandbox.repo("code/old", email: me)
+        let theirs = try sandbox.repo("code/theirs", email: me)
+        try sandbox.commit("linked work", in: linked, by: me, at: "2026-12-01T09:30:00Z")
+        try sandbox.commit("new work", in: fresh, by: me, at: "2026-12-01T10:00:00Z")
+        try sandbox.commit("more new work", in: fresh, by: me, at: "2026-12-01T10:30:00Z")
+        try sandbox.commit("last week", in: old, by: me, at: "2026-11-24T10:00:00Z")
+        try sandbox.commit("not mine", in: theirs, by: "them@example.com", at: "2026-12-01T10:00:00Z")
+        let data = sandbox.root.appendingPathComponent("data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try "- Bonk (repos: \(linked.path))\n".write(
+            to: data.appendingPathComponent("projects.md"), atomically: true, encoding: .utf8)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let folder = DataFolder(
+            url: data, clock: { Sandbox.date("2026-12-01T11:00:00Z") }, calendar: calendar,
+            settings: Settings(scanRoot: code.path), git: sandbox.gitLog)
+
+        let suggestions = try folder.projectSuggestions()
+
+        #expect(suggestions.map(\.name) == ["fresh"])
+        #expect(suggestions.first?.commitCount == 2)
+        #expect(suggestions.first.map { URL(fileURLWithPath: $0.repo).resolvingSymlinksInPath().path }
+                == fresh.resolvingSymlinksInPath().path)
+    }
+
     @Test("through the data folder: a Bonk shows only my commits in a linked repo, by its user.email")
     func hintsEndToEnd() throws {
         let sandbox = try Sandbox()

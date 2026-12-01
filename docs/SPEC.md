@@ -68,7 +68,7 @@ A personal macOS tool for accounting for a working day across several projects a
 - **Admin** always exists and cannot be archived. It is for non-project work: support, email, and ideas that span several Projects.
 - A Project may be linked to one or more git repository paths.
 - Projects are never deleted or renamed in place. A Project can be archived (**Archived Project**: hidden from the picker, kept in history). To rename, the old name becomes an **Alias** of the new one, so old day files still resolve.
-- Project suggestions: if Bonk sees commits by the user today in a git repo under the scan root (default `~/code`) that isn't linked to any Project, it offers "Add <repo> as a Project, or link it to an existing one?" Dismissed suggestions are remembered.
+- Project suggestions: if Bonk sees commits by the user today in a git repo under the scan root (default `~/code`) that isn't linked to any Project, it offers "Add <repo> as a Project, or link it to an existing one?" in the next Bonk panel. Repos linked to any Project (archived ones included) aren't suggested. Dismissed suggestions are remembered in `dismissed-repos.md` and never suggested again.
 
 ### Thoughts
 
@@ -111,6 +111,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 - `YYYY-MM-DD.md`: one per day, the Log.
 - `inbox.md`: all Thoughts.
 - `projects.md`: the Project list.
+- `dismissed-repos.md`: repos whose Project suggestion was dismissed, one `- <repo path>` per line. It lives beside `projects.md` rather than in app preferences because, like a repo link, a dismissal is a decision about the user's Projects, not a machine setting: it is plain text the user can edit to bring a suggestion back, and it syncs with the rest of the data.
 - Settings (work hours, interval, thresholds, hotkey, scan root, data folder) live in app preferences, not in the data folder.
 
 ### Day file
