@@ -12,6 +12,7 @@ struct BonkApp: App {
                 .keyboardShortcut(" ", modifiers: [.control, .option])
             Button("Edit day") { delegate.editDay() }
             SnoozeMenu(bonks: delegate.bonks)
+            UnknownProjectsMenu(unknown: delegate.unknownProjects)
             Divider()
             Text("Bonk \(DataFolder.version)")
             Button("Quit Bonk") {
@@ -32,12 +33,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var bonks = Bonks(folder: { DataFolder(url: DataFolder.location()) }) { [capture] in
         capture.show()
     }
+    let unknownProjects = UnknownProjects { DataFolder(url: DataFolder.location()) }
     private var hotKey: HotKey?
     private var bonkStatusItem: BonkStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotKey = HotKey { [capture] in capture.show() }
         bonks.start()
+        unknownProjects.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
     }
 
