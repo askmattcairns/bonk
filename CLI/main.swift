@@ -39,7 +39,8 @@ func warn(_ unparsed: [UnparsedLine], in file: String) {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-let folder = DataFolder(url: DataFolder.location())
+// The data folder and Settings saved by the app, unless BONK_DIR is set.
+let folder = DataFolder.configured()
 
 do {
     switch arguments.first {

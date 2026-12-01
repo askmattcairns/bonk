@@ -9,10 +9,12 @@ struct BonkApp: App {
         // While a Bonk is due, BonkStatusItem's due icon stands in for this menu.
         MenuBarExtra("Bonk", systemImage: "hammer", isInserted: notDue) {
             Button("New Entry…") { delegate.capture.show() }
-                .keyboardShortcut(" ", modifiers: [.control, .option])
+                .keyboardShortcut(delegate.preferences.settings.hotKey.shortcut)
             Button("Edit day") { delegate.editDay() }
             SnoozeMenu(bonks: delegate.bonks)
             Divider()
+            Button("Settings…") { delegate.settingsWindow.show() }
+                .keyboardShortcut(",")
             Text("Bonk \(DataFolder.version)")
             Button("Quit Bonk") {
                 NSApplication.shared.terminate(nil)
@@ -28,23 +30,39 @@ struct BonkApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let capture = CapturePanelController { DataFolder(url: DataFolder.location()) }
-    private(set) lazy var bonks = Bonks(folder: { DataFolder(url: DataFolder.location()) }) { [capture] in
+    // Every DataFolder is built from the current Settings, so changes apply without a restart.
+    let preferences = Preferences()
+    private(set) lazy var capture = CapturePanelController { [preferences] in preferences.folder }
+    private(set) lazy var bonks = Bonks(folder: { [preferences] in preferences.folder }) { [capture] in
         capture.show()
     }
+    private(set) lazy var settingsWindow = SettingsWindowController(preferences: preferences)
     private var hotKey: HotKey?
     private var bonkStatusItem: BonkStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        hotKey = HotKey { [capture] in capture.show() }
+        registerHotKey()
         bonks.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
+        preferences.applyLaunchAtLogin()
+        preferences.onChange = { [weak self] old in self?.settingsChanged(from: old) }
+    }
+
+    private func settingsChanged(from old: BonkCore.Settings) {
+        if preferences.settings.hotKey != old.hotKey { registerHotKey() }
+        bonks.settingsChanged()
+    }
+
+    private func registerHotKey() {
+        hotKey = nil // unregister the old one first: they share an ID
+        let combo = preferences.settings.hotKey
+        hotKey = HotKey(keyCode: combo.keyCode, modifiers: combo.modifiers) { [capture] in capture.show() }
     }
 
     /// Opens today's day file in the default markdown editor.
     func editDay() {
         do {
-            NSWorkspace.shared.open(try DataFolder(url: DataFolder.location()).todayFile())
+            NSWorkspace.shared.open(try preferences.folder.todayFile())
         } catch {
             let alert = NSAlert(error: error)
             alert.runModal()

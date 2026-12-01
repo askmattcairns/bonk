@@ -28,20 +28,37 @@ public struct DataFolder: Sendable {
         self.settings = settings
     }
 
-    /// Where the data folder is: `BONK_DIR` if set (a leading `~` is expanded),
-    /// otherwise `iCloud Drive/Bonk/`.
+    /// Where the data folder is: `BONK_DIR` if set, else `configured` (the data
+    /// folder chosen in Settings) if set, otherwise `iCloud Drive/Bonk/`.
+    /// A leading `~` is expanded.
     public static func location(
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        configured: String? = nil
     ) -> URL {
-        if let override = environment["BONK_DIR"], !override.isEmpty {
-            if override == "~" { return home }
-            if override.hasPrefix("~/") {
-                return home.appendingPathComponent(String(override.dropFirst(2)), isDirectory: true)
+        for path in [environment["BONK_DIR"], configured] {
+            guard let path, !path.isEmpty else { continue }
+            if path == "~" { return home }
+            if path.hasPrefix("~/") {
+                return home.appendingPathComponent(String(path.dropFirst(2)), isDirectory: true)
             }
-            return URL(fileURLWithPath: override, isDirectory: true)
+            return URL(fileURLWithPath: path, isDirectory: true)
         }
         return home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Bonk", isDirectory: true)
+    }
+
+    /// The data folder as the user configured it: Settings read fresh from
+    /// `preferences`, at `location(environment:configured:)`. The app and the CLI
+    /// both start here, so they agree on the folder.
+    public static func configured(
+        preferences: UserDefaults = Settings.sharedPreferences,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> DataFolder {
+        let settings = Settings(preferences: preferences)
+        return DataFolder(
+            url: location(environment: environment, home: home, configured: settings.dataFolder),
+            settings: settings)
     }
 
     /// Adds an Entry at the current time to today's day file.
