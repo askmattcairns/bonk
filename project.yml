@@ -22,6 +22,9 @@ targets:
       - App
     dependencies:
       - package: BonkCore
+        product: BonkCore
+      - package: BonkCore
+        product: BonkGit
     info:
       path: App/Info.plist
       properties:

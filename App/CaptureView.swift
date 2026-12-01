@@ -27,6 +27,8 @@ final class CaptureModel {
     var error: String?
     /// The Away periods and Gap the Entry looks back over; nil if they couldn't be read.
     let sinceLastEntry: SinceLastEntry?
+    /// My commits in linked repos since the last Entry, by Project, to jog the memory.
+    let hints: [ProjectHints]
     /// Log the Away since the last Entry as part of this Entry, instead of leaving it Away.
     var logAway = false
     /// The Entry closes the day (`(end)`): on for the Last Bonk and "Close day…".
@@ -55,6 +57,7 @@ final class CaptureModel {
             error = error ?? failure.localizedDescription
         }
         sinceLastEntry = try? folder.sinceLastEntry()
+        hints = (try? folder.hintsSinceLastEntry()) ?? []
         self.error = error
     }
 
@@ -145,6 +148,9 @@ struct CaptureView: View {
         VStack(alignment: .leading, spacing: 10) {
             if model.mode == .entry, let since = model.sinceLastEntry {
                 SinceLastEntryHeader(since: since, logAway: $model.logAway)
+            }
+            if model.mode == .entry, !model.hints.isEmpty {
+                HintsList(hints: model.hints)
             }
             if model.mode == .entry {
                 Toggle("Close the day with this Entry", isOn: $model.closesDay)
@@ -287,6 +293,28 @@ private struct SinceLastEntryHeader: View {
         case (0, let rest): return "\(rest)m"
         case (let hours, 0): return "\(hours)h"
         case (let hours, let rest): return "\(hours)h \(rest)m"
+        }
+    }
+}
+
+/// Hints beside the Entry: "3 commits to ClientGiant" and their subjects. Read only:
+/// a Hint never becomes an Entry.
+private struct HintsList: View {
+    let hints: [ProjectHints]
+    /// Subjects shown per Project; the rest are counted.
+    static let shown = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(hints, id: \.project) { group in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(group.commits.count) commit\(group.commits.count == 1 ? "" : "s") to \(group.project)")
+                        .font(.caption.weight(.semibold))
+                    ForEach(group.commits.suffix(Self.shown), id: \.hash) { commit in
+                        Text("· \(commit.subject)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
         }
     }
 }
