@@ -85,6 +85,10 @@ do {
         if review.projects.isEmpty { print("\nNo Entries.") }
         let total = { (minutes: Int) in ProjectTime(project: "", minutes: minutes).rounded }
         print("\nTracked \(total(review.trackedMinutes)) · Away \(total(review.awayMinutes)) · Gap \(total(review.gapMinutes))")
+        if !review.thoughts.isEmpty {
+            print("\nThoughts")
+            for thought in review.thoughts { print("  \(thought)") }
+        }
         for name in review.unknownProjects {
             print("Unknown Project: \(name) (add it to projects.md)")
         }

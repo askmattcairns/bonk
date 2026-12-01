@@ -74,6 +74,16 @@ final class ReviewModel {
         }
         refresh()
     }
+
+    /// Marks one of the day's Thoughts Kept, Done or Dropped in `inbox.md`.
+    func triage(_ thought: Thought, as outcome: Triage) {
+        do {
+            try folder().triage(thought, as: outcome)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+        refresh()
+    }
 }
 
 /// Opens the Review window, for any day.
@@ -176,6 +186,7 @@ struct ReviewView: View {
     private func sections(_ review: Review) -> some View {
         ReviewTotals(review: review)
         ReviewLog(review: review)
+        ReviewThoughts(thoughts: review.thoughts, triage: model.triage)
         if !review.unknownProjects.isEmpty {
             ReviewSection(title: "Unknown Projects") {
                 ForEach(review.unknownProjects, id: \.self) { name in
@@ -259,6 +270,50 @@ private struct ReviewLog: View {
                 }
                 .padding(.vertical, 4)
             }
+        }
+    }
+}
+
+/// Triage of the day's Thoughts: each one Kept, Done or Dropped.
+private struct ReviewThoughts: View {
+    let thoughts: [Thought]
+    let triage: (Thought, Triage) -> Void
+
+    var body: some View {
+        ReviewSection(title: "Thoughts") {
+            if thoughts.isEmpty {
+                Text("No Thoughts captured this day.").foregroundStyle(.secondary)
+            }
+            ForEach(Array(thoughts.enumerated()), id: \.offset) { _, thought in
+                HStack {
+                    Text(thought.text)
+                        .strikethrough(!thought.isKept)
+                        .foregroundStyle(thought.isKept ? .primary : .secondary)
+                    if let project = thought.project {
+                        Text(project).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Picker("Triage", selection: Binding(
+                        get: { Self.outcome(of: thought) },
+                        set: { triage(thought, $0) }
+                    )) {
+                        Text("Kept").tag(Triage.kept)
+                        Text("Done").tag(Triage.done)
+                        Text("Dropped").tag(Triage.dropped)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+        }
+    }
+
+    private static func outcome(of thought: Thought) -> Triage {
+        switch thought.state {
+        case .kept: .kept
+        case .done: .done
+        case .dropped: .dropped
         }
     }
 }

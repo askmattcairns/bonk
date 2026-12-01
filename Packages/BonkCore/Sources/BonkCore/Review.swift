@@ -34,6 +34,9 @@ public struct Review: Sendable {
     public let unknownProjects: [String]
     /// Lines in the day file that don't parse; they are kept untouched.
     public let unparsedLines: [UnparsedLine]
+    /// The day's Thoughts for triage: captured that day and still Kept, or
+    /// triaged Done or Dropped that day, in `inbox.md` order.
+    public let thoughts: [Thought]
 
     /// Minutes covered by Entries, all Projects together.
     public var trackedMinutes: Int { projects.map(\.time.minutes).reduce(0, +) }
@@ -52,7 +55,8 @@ extension DataFolder {
             gapMinutes: gapMinutes(on: day, in: log, away: away),
             isClosed: log.isClosed,
             unknownProjects: try unknownProjects(in: log),
-            unparsedLines: log.unparsedLines)
+            unparsedLines: log.unparsedLines,
+            thoughts: try reviewThoughts(of: day))
     }
 
     /// Work-hours minutes of `day` covered by neither an Entry nor Away. Entries
