@@ -59,7 +59,7 @@ enum ProjectsFile {
     }
 
     /// Peels annotations off the end of the line until only the name is left.
-    private static func project(from line: String) -> Project? {
+    static func project(from line: String) -> Project? {
         guard line.hasPrefix("- ") else { return nil }
         var rest = Substring(line.dropFirst(2))
         var repos: [String] = []
@@ -81,6 +81,8 @@ enum ProjectsFile {
         }
         let name = rest.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, !name.contains("["), !name.contains("]") else { return nil }
+        // Admin cannot be archived, whatever the file says.
+        if name.caseInsensitiveCompare(Project.adminName) == .orderedSame { isArchived = false }
         return Project(name: name, repos: repos, aliases: aliases, isArchived: isArchived)
     }
 }

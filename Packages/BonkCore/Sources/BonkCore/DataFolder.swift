@@ -48,13 +48,15 @@ public struct DataFolder: Sendable {
     ///
     /// - Parameter project: a Project name or Alias from `projects.md`, or Admin,
     ///   matched case-insensitively. The Entry records the Project's listed name.
-    /// - Throws: `BonkError.unknownProject` if no Project answers to `project`.
+    /// - Throws: `BonkError.unknownProject` if no Project answers to `project`;
+    ///   `BonkError.archivedProject` if it is archived.
     @discardableResult
     public func addEntry(_ text: String, project: String? = nil) throws -> Entry {
         let project = try project ?? lastUsedProject()
         guard let resolved = try projects().project(named: project) else {
             throw BonkError.unknownProject(project)
         }
+        guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
         let now = clock()
         let entry = Entry(time: TimeOfDay(now, in: calendar), project: resolved.name, text: text)
         try file(Day(now, in: calendar).fileName).append(entry.line)
@@ -79,13 +81,19 @@ public struct DataFolder: Sendable {
         ProjectsFile.parse(try file(ProjectsFile.name).lines())
     }
 
-    /// The Project of the most recent Entry, today or on an earlier day; Admin if there are none.
+    /// The listed name of the Project of the most recent Entry, today or on an earlier
+    /// day, skipping Entries whose Project is archived or unknown; Admin if there are none.
     public func lastUsedProject() throws -> String {
+        let list = try projects()
         let today = Day(clock(), in: calendar)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
         let days = names.compactMap(Day.init(fileName:)).filter { $0 <= today }.sorted(by: >)
         for day in days {
-            if let last = try log(for: day).entries.last { return last.project }
+            for entry in try log(for: day).entries.reversed() {
+                if let project = list.project(named: entry.project), !project.isArchived {
+                    return project.name
+                }
+            }
         }
         return Project.adminName
     }
@@ -94,7 +102,7 @@ public struct DataFolder: Sendable {
         DayFile.parse(try file(day.fileName).lines(), fileName: day.fileName)
     }
 
-    private func file(_ name: String) -> LineFile {
+    func file(_ name: String) -> LineFile {
         LineFile(url: url.appendingPathComponent(name))
     }
 }
