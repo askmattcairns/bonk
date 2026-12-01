@@ -66,6 +66,22 @@ struct ProjectSuggestionTests {
         #expect(fixture.read("dismissed-repos.md") == "- /code/scratch\n")
     }
 
+    @Test("lines in dismissed-repos.md that don't parse are reported and left untouched")
+    func dismissedUnparsed() throws {
+        let fixture = Fixture(now: "2026-12-01 12:00")
+        let original = "# dismissed\n- /code/scratch\n\n-\n- ~/code/old\n"
+        fixture.write("dismissed-repos.md", original)
+
+        let dismissed = try fixture.folder.dismissedRepos()
+
+        #expect(dismissed.repos == ["/code/scratch", "~/code/old"])
+        #expect(dismissed.unparsedLines == [
+            UnparsedLine(number: 1, text: "# dismissed"), UnparsedLine(number: 4, text: "-"),
+        ])
+        try fixture.folder.dismissSuggestion(repo: "/code/new")
+        #expect(fixture.read("dismissed-repos.md") == original + "- /code/new\n")
+    }
+
     @Test("adding a suggestion as a Project links its repo, so it isn't suggested again")
     func addAsProject() throws {
         let fixture = Fixture(now: "2026-12-01 12:00")

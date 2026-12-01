@@ -10,6 +10,8 @@ final class ProjectSuggestionsModel {
     private(set) var suggestions: [ProjectSuggestion] = []
     /// The Projects a suggestion can be linked to.
     private(set) var projects: [String] = []
+    /// Lines in `dismissed-repos.md` that don't parse; they are kept untouched.
+    private(set) var unparsedLines: [UnparsedLine] = []
     var error: String?
 
     @ObservationIgnored private let folder: DataFolder
@@ -28,6 +30,7 @@ final class ProjectSuggestionsModel {
             (try? folder.projectSuggestions()) ?? []
         }.value
         projects = ((try? folder.activeProjects()) ?? []).map(\.name)
+        unparsedLines = (try? folder.dismissedRepos().unparsedLines) ?? []
         suggestions = found
     }
 
@@ -64,15 +67,20 @@ final class ProjectSuggestionsModel {
 }
 
 /// One row per suggestion: "new-thing: 2 commits today, not in any Project",
-/// with Add as Project, Link to… and Dismiss. Absent when there are none.
+/// with Add as Project, Link to… and Dismiss. Lines of `dismissed-repos.md` that
+/// don't parse are reported below them. Absent when there is neither.
 struct ProjectSuggestionsList: View {
     let model: ProjectSuggestionsModel
 
     var body: some View {
-        if !model.suggestions.isEmpty {
+        if !model.suggestions.isEmpty || !model.unparsedLines.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(model.suggestions, id: \.repo) { suggestion in
                     row(suggestion)
+                }
+                ForEach(model.unparsedLines, id: \.number) { line in
+                    Text("dismissed-repos.md:\(line.number): couldn't read line, left as is: \(line.text)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if let error = model.error {
                     Text(error).font(.caption).foregroundStyle(.red)

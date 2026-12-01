@@ -17,11 +17,23 @@ public struct ProjectSuggestion: Hashable, Sendable {
     }
 }
 
+/// The dismissed Project suggestions as read from `dismissed-repos.md`, in file order.
+public struct DismissedRepos: Sendable {
+    /// Repo paths as written (`~` for the home folder).
+    public let repos: [String]
+    public let unparsedLines: [UnparsedLine]
+}
+
 /// `dismissed-repos.md`: one `- <repo path>` line per dismissed Project suggestion.
 /// It lives in the data folder beside `projects.md`, so a dismissal is kept like a
 /// link is, and other Macs syncing the folder agree.
 enum DismissedReposFile {
     static let name = "dismissed-repos.md"
+
+    static func parse(_ lines: [String]) -> DismissedRepos {
+        let parsed = parseLines(lines, path(from:))
+        return DismissedRepos(repos: parsed.records, unparsedLines: parsed.unparsed)
+    }
 
     static func path(from line: String) -> String? {
         guard line.hasPrefix("- ") else { return nil }
@@ -42,8 +54,7 @@ extension DataFolder {
         let now = clock()
         let today = DateInterval(start: calendar.startOfDay(for: now), end: now)
         let linked = try projects().projects.flatMap(\.repos)
-        let dismissed = try file(DismissedReposFile.name).lines().compactMap(DismissedReposFile.path(from:))
-        let skipped = Set((linked + dismissed).map(Self.normalizedRepoPath))
+        let skipped = Set((linked + (try dismissedRepos().repos)).map(Self.normalizedRepoPath))
         let repos = (try? git.repositories(under: Self.repoURL(settings.scanRoot))) ?? []
         return repos.compactMap { repo in
             let path = repo.standardizedFileURL.path
@@ -57,14 +68,18 @@ extension DataFolder {
         }
     }
 
+    /// The dismissed Project suggestions, read fresh from `dismissed-repos.md`;
+    /// empty if the file doesn't exist. Lines that don't parse are reported, and kept.
+    public func dismissedRepos() throws -> DismissedRepos {
+        DismissedReposFile.parse(try file(DismissedReposFile.name).lines())
+    }
+
     /// Turns a Project suggestion down for good: `repo` is added to
     /// `dismissed-repos.md` and never suggested again. Dismissing twice changes nothing.
     public func dismissSuggestion(repo: String) throws {
-        let dismissedFile = file(DismissedReposFile.name)
         let path = Self.normalizedRepoPath(repo)
-        let dismissed = try dismissedFile.lines().compactMap(DismissedReposFile.path(from:))
-        guard !dismissed.map(Self.normalizedRepoPath).contains(path) else { return }
-        try dismissedFile.append("- \(repo.trimmingCharacters(in: .whitespaces))")
+        guard !(try dismissedRepos().repos.map(Self.normalizedRepoPath).contains(path)) else { return }
+        try file(DismissedReposFile.name).append("- \(repo.trimmingCharacters(in: .whitespaces))")
     }
 
     /// A repo path with `~` expanded and any trailing `/` or `.` parts removed, for comparing.

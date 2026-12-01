@@ -1,5 +1,23 @@
 import Foundation
 
+/// Reads each non-blank line of a data file with `parse`. Lines it can't read are
+/// reported with their 1-based line numbers, never dropped from the file.
+func parseLines<Record>(
+    _ lines: [String], _ parse: (String) -> Record?
+) -> (records: [Record], unparsed: [UnparsedLine]) {
+    var records: [Record] = []
+    var unparsed: [UnparsedLine] = []
+    for (index, line) in lines.enumerated() {
+        if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+        if let record = parse(line) {
+            records.append(record)
+        } else {
+            unparsed.append(UnparsedLine(number: index + 1, text: line))
+        }
+    }
+    return (records, unparsed)
+}
+
 /// One markdown file in the data folder, read and written a line at a time.
 ///
 /// Every write re-reads the file from disk first, changes a single line, and
