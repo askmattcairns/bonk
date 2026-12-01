@@ -31,7 +31,7 @@ final class CaptureModel {
     var logAway = false
 
     private let folder: DataFolder
-    private let projectList: ProjectList?
+    private var projectList: ProjectList?
     private let dismiss: () -> Void
 
     init(folder: DataFolder, dismiss: @escaping () -> Void) {
@@ -63,6 +63,32 @@ final class CaptureModel {
     var options: [String?] {
         let names: [String?] = matches.map(\.name)
         return mode == .thought && query.trimmingCharacters(in: .whitespaces).isEmpty ? [nil] + names : names
+    }
+
+    /// The picker offers "New Project…" for the query when it matches nothing.
+    var offersNewProject: Bool {
+        options.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// "New Project…": adds the query to `projects.md` and takes it as the Project.
+    /// - Returns: false, with `error` set, if it couldn't be added.
+    @discardableResult
+    func addNewProject() -> Bool {
+        do {
+            let added = try folder.addProject(query)
+            projectList = try folder.projects()
+            switch mode {
+            case .entry: project = added.name
+            case .thought: thoughtProject = added.name
+            }
+            error = nil
+            query = ""
+            isPicking = false
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
     }
 
     func toggleMode() {
@@ -133,7 +159,9 @@ struct CaptureView: View {
                 Text(error).font(.callout).foregroundStyle(.red)
             } else {
                 Text(model.isPicking
-                     ? "Type to filter · ↑↓ to move · Return to choose · Esc to cancel"
+                     ? model.offersNewProject
+                     ? "Return to add this Project · Esc to cancel"
+                     : "Type to filter · ↑↓ to move · Return to choose · Esc to cancel"
                      : model.mode == .entry
                      ? "Return to record · Tab for a Thought · ⇧Tab to change Project · Esc to cancel"
                      : "Return to save for later · Tab for an Entry · ⇧Tab to set a Project · Esc to cancel")
@@ -174,8 +202,12 @@ struct CaptureView: View {
             .frame(width: 150)
             .focused($focus, equals: .picker)
             .onSubmit {
-                model.choose()
-                focus = .text
+                if model.offersNewProject {
+                    if model.addNewProject() { focus = .text }
+                } else {
+                    model.choose()
+                    focus = .text
+                }
             }
     }
 
@@ -195,7 +227,16 @@ struct CaptureView: View {
                         focus = .text
                     }
             }
-            if model.options.isEmpty {
+            if model.offersNewProject {
+                Text("New Project “\(model.query.trimmingCharacters(in: .whitespaces))”…")
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if model.addNewProject() { focus = .text }
+                    }
+            } else if model.options.isEmpty {
                 Text("No Project matches “\(model.query)”").foregroundStyle(.secondary).padding(.horizontal, 8)
             }
         }

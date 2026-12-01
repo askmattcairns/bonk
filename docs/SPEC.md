@@ -160,7 +160,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 | `bonk today` | Prints today's Log with rough time per Project. |
 | `bonk inbox` | Lists Kept Thoughts. |
 
-The CLI reads the data folder from the app's preferences, or from `BONK_DIR` if set.
+The CLI reads the data folder from the app's preferences (domain `com.mattcairns.bonk`, see ADR 0002), or from `BONK_DIR` if set.
 
 ## Defaults
 

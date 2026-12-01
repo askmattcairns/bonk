@@ -26,6 +26,24 @@ struct DataFolderTests {
             == "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Bonk")
     }
 
+    @Test("uses the data folder chosen in Settings, with ~ expanded")
+    func configuredLocation() {
+        let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
+        #expect(DataFolder.location(environment: [:], home: home, configured: "/Volumes/Notes/Bonk").path
+            == "/Volumes/Notes/Bonk")
+        #expect(DataFolder.location(environment: [:], home: home, configured: "~/Dropbox/Bonk").path
+            == "/Users/someone/Dropbox/Bonk")
+        #expect(DataFolder.location(environment: [:], home: home, configured: "").path
+            == "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Bonk")
+    }
+
+    @Test("BONK_DIR wins over the data folder chosen in Settings")
+    func bonkDirBeatsConfigured() {
+        let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
+        #expect(DataFolder.location(environment: ["BONK_DIR": "/tmp/bonk"], home: home, configured: "~/Dropbox/Bonk").path
+            == "/tmp/bonk")
+    }
+
     @Test("takes the spec's default Settings unless told otherwise")
     func defaultSettings() {
         let settings = DataFolder(url: URL(fileURLWithPath: "/tmp/unused")).settings

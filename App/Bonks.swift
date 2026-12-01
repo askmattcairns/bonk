@@ -36,8 +36,7 @@ final class Bonks {
         notifications.start(
             onOpen: { [weak self] in self?.open() },
             onSnooze: { [weak self] minutes in self?.snooze(minutes: minutes) })
-        // Any Entry, from the panel, the CLI or an editor, changes a day file.
-        watcher = FolderWatcher(url: folder().url) { [weak self] in self?.refresh() }
+        watch()
         // Catches the clock reaching the due time and work hours starting or ending.
         let timer = Timer(timeInterval: 30, repeats: true) { _ in
             MainActor.assumeIsolated { [weak self] in self?.refresh() }
@@ -51,6 +50,19 @@ final class Bonks {
             MainActor.assumeIsolated { [weak self] in self?.refresh() }
         }
         refresh()
+    }
+
+    /// Settings changed: watch the data folder in case it moved, and recheck the
+    /// due time against the new work hours and interval.
+    func settingsChanged() {
+        watch()
+        refresh()
+    }
+
+    private func watch() {
+        watcher?.stop()
+        // Any Entry, from the panel, the CLI or an editor, changes a day file.
+        watcher = FolderWatcher(url: folder().url) { [weak self] in self?.refresh() }
     }
 
     /// Answers the Bonk: opens the capture panel. The Entry it records resets the clock.
