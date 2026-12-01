@@ -29,7 +29,7 @@ public struct ProjectTime: Hashable, Sendable {
 }
 
 extension DataFolder {
-    /// Rough time per Project for today, most time first.
+    /// Rough time per Project for today, most time first, keyed by the Project's listed name.
     ///
     /// Each Entry covers the time from the previous Entry up to its own time.
     /// The first Entry covers from the work-hours start or the first activity,
@@ -43,10 +43,13 @@ extension DataFolder {
         var start = max(settings.workHours.start, firstActivity ?? settings.workHours.start).minutes
         var totals: [String: Int] = [:]
         var order: [String] = []
+        let list = try projects()
         for entry in try today().entries {
             let end = entry.time.minutes
-            if totals[entry.project] == nil { order.append(entry.project) }
-            totals[entry.project, default: 0] += max(0, end - start)
+            // An Alias or other casing counts as its Project; unknown names stay as written.
+            let project = list.project(named: entry.project)?.name ?? entry.project
+            if totals[project] == nil { order.append(project) }
+            totals[project, default: 0] += max(0, end - start)
             start = end
         }
         return order.enumerated()
