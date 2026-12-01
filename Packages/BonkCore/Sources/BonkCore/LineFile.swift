@@ -25,6 +25,15 @@ struct LineFile {
         try write(text)
     }
 
+    /// Replaces the line at `index` (0-based, as in `lines()`) with `line`,
+    /// leaving every other line and the file's final newline as they were.
+    func replace(at index: Int, with line: String) throws {
+        var lines = try contents().components(separatedBy: "\n")
+        precondition(lines.indices.contains(index), "no line \(index) in \(url.lastPathComponent)")
+        lines[index] = line
+        try write(lines.joined(separator: "\n"))
+    }
+
     private func contents() throws -> String {
         do {
             return try String(contentsOf: url, encoding: .utf8)
