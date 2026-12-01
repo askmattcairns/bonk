@@ -12,6 +12,7 @@ struct BonkApp: App {
                 .keyboardShortcut(delegate.preferences.settings.hotKey.shortcut)
             Button("Edit day") { delegate.editDay() }
             SnoozeMenu(bonks: delegate.bonks)
+            UnknownProjectsMenu(unknown: delegate.unknownProjects)
             Divider()
             Button("Settings…") { delegate.settingsWindow.show() }
                 .keyboardShortcut(",")
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var bonks = Bonks(folder: { [preferences] in preferences.folder }) { [capture] in
         capture.show()
     }
+    private(set) lazy var unknownProjects = UnknownProjects { [preferences] in preferences.folder }
     private(set) lazy var settingsWindow = SettingsWindowController(preferences: preferences)
     private var hotKey: HotKey?
     private var bonkStatusItem: BonkStatusItem?
@@ -43,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerHotKey()
         bonks.start()
+        unknownProjects.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
         preferences.applyLaunchAtLogin()
         preferences.onChange = { [weak self] old in self?.settingsChanged(from: old) }
@@ -51,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func settingsChanged(from old: BonkCore.Settings) {
         if preferences.settings.hotKey != old.hotKey { registerHotKey() }
         bonks.settingsChanged()
+        unknownProjects.start() // re-watches, in case the data folder moved
     }
 
     private func registerHotKey() {
