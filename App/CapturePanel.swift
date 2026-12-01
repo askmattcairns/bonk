@@ -50,7 +50,7 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
     /// Shows a fresh panel on the screen under the mouse, with the text field focused.
     /// - Parameters:
     ///   - closingDay: the Entry closes the day by default (the Last Bonk, "Close day…").
-    ///   - bonk: a Bonk opened the panel, so it shows the Resume if one is due.
+    ///   - bonk: a Bonk opened the panel, so it shows Project suggestions.
     func show(closingDay: Bool = false, bonk: Bool = false) {
         if let panel, panel.isVisible {
             if closingDay { model?.closesDay = true }

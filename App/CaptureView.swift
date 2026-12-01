@@ -33,19 +33,23 @@ final class CaptureModel {
     var logAway = false
     /// The Entry closes the day (`(end)`): on for the Last Bonk and "Close day…".
     var closesDay: Bool
-    /// The Resume, shown when a Bonk opened the panel and it's due; nil otherwise.
+    /// The Resume, shown whenever it's due (the first Entry of the day, or after
+    /// a long Away), however the panel was opened; nil otherwise.
     let resume: Resume?
+    /// A Bonk opened the panel, so it shows Project suggestions ("in the next Bonk panel").
+    let showsSuggestions: Bool
 
     private let folder: DataFolder
     private var projectList: ProjectList?
     private let dismiss: (_ closedDay: Bool) -> Void
 
     /// - Parameter dismiss: closes the panel; `closedDay` is true if an Entry just closed the day.
-    /// - Parameter bonk: a Bonk opened the panel, so it shows the Resume if one is due.
+    /// - Parameter bonk: a Bonk opened the panel, so it shows Project suggestions.
     init(folder: DataFolder, closesDay: Bool = false, bonk: Bool = false,
          dismiss: @escaping (_ closedDay: Bool) -> Void) {
         self.folder = folder
         self.closesDay = closesDay
+        showsSuggestions = bonk
         self.dismiss = dismiss
         var error: String?
         do {
@@ -61,12 +65,13 @@ final class CaptureModel {
             error = error ?? failure.localizedDescription
         }
         sinceLastEntry = try? folder.sinceLastEntry()
-        resume = bonk && ((try? folder.isResumeDue()) ?? false) ? try? folder.resume() : nil
+        resume = (try? folder.isResumeDue()) ?? false ? try? folder.resume() : nil
         hints = (try? folder.hintsSinceLastEntry()) ?? []
         self.error = error
     }
 
-    /// Repos I committed to today that no Project links, loaded in the background.
+    /// Repos I committed to today that no Project links, loaded in the background
+    /// the first time the panel shows them.
     @ObservationIgnored private(set) lazy var suggestions = ProjectSuggestionsModel(folder: folder) { [weak self] in
         self?.reloadProjects()
     }
@@ -173,7 +178,7 @@ struct CaptureView: View {
             if model.mode == .entry, !model.hints.isEmpty {
                 HintsList(hints: model.hints)
             }
-            if model.mode == .entry {
+            if model.mode == .entry, model.showsSuggestions {
                 ProjectSuggestionsList(model: model.suggestions)
             }
             if model.mode == .entry {

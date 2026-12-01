@@ -22,20 +22,25 @@ final class Bonks {
 
     @ObservationIgnored private let folder: () -> DataFolder
     @ObservationIgnored private let answer: () -> Void
+    @ObservationIgnored private let review: () -> Void
     @ObservationIgnored private let notifications = BonkNotifications()
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var timer: Timer?
 
-    /// - Parameter answer: opens the capture panel.
-    init(folder: @escaping () -> DataFolder, answer: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - answer: opens the capture panel.
+    ///   - review: opens today's Review, when the user takes up the offer.
+    init(folder: @escaping () -> DataFolder, answer: @escaping () -> Void, review: @escaping () -> Void) {
         self.folder = folder
         self.answer = answer
+        self.review = review
     }
 
     func start() {
         notifications.start(
             onOpen: { [weak self] in self?.open() },
-            onSnooze: { [weak self] minutes in self?.snooze(minutes: minutes) })
+            onSnooze: { [weak self] minutes in self?.snooze(minutes: minutes) },
+            onReview: { [weak self] in self?.review() })
         watch()
         // Catches the clock reaching the due time and work hours starting or ending.
         let timer = Timer(timeInterval: 30, repeats: true) { _ in
@@ -70,6 +75,12 @@ final class Bonks {
         answer()
     }
 
+    /// The day was just closed: offers the Review with a notification. Nothing
+    /// opens unless the user clicks it.
+    func offerReview() {
+        notifications.offerReview()
+    }
+
     func snooze(minutes: Int) {
         snoozedUntil = Date().addingTimeInterval(TimeInterval(minutes * 60))
         refresh()
@@ -91,19 +102,27 @@ final class Bonks {
     }
 }
 
-/// The Bonk user notification, with Snooze actions.
+/// The Bonk user notification, with Snooze actions, and the offer of the Review
+/// once the day is closed.
 final class BonkNotifications: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     private static let identifier = "bonk"
+    private static let reviewIdentifier = "review"
     private static let category = "bonk"
     private static let snoozePrefix = "snooze-"
 
     private var onOpen: @MainActor () -> Void = {}
     private var onSnooze: @MainActor (Int) -> Void = { _ in }
+    private var onReview: @MainActor () -> Void = {}
 
     @MainActor
-    func start(onOpen: @escaping @MainActor () -> Void, onSnooze: @escaping @MainActor (Int) -> Void) {
+    func start(
+        onOpen: @escaping @MainActor () -> Void,
+        onSnooze: @escaping @MainActor (Int) -> Void,
+        onReview: @escaping @MainActor () -> Void
+    ) {
         self.onOpen = onOpen
         self.onSnooze = onSnooze
+        self.onReview = onReview
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         // No `.foreground` option: snoozing from the notification never activates Bonk.
@@ -125,6 +144,14 @@ final class BonkNotifications: NSObject, UNUserNotificationCenterDelegate, @unch
         UNUserNotificationCenter.current().add(request)
     }
 
+    func offerReview() {
+        let content = UNMutableNotificationContent()
+        content.title = "Day closed"
+        content.body = "Click to review the day."
+        let request = UNNotificationRequest(identifier: Self.reviewIdentifier, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+
     func withdraw() {
         let center = UNUserNotificationCenter.current()
         center.removeDeliveredNotifications(withIdentifiers: [Self.identifier])
@@ -141,8 +168,11 @@ final class BonkNotifications: NSObject, UNUserNotificationCenterDelegate, @unch
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let action = response.actionIdentifier
+        let isReview = response.notification.request.identifier == Self.reviewIdentifier
         await MainActor.run {
-            if action.hasPrefix(Self.snoozePrefix), let minutes = Int(action.dropFirst(Self.snoozePrefix.count)) {
+            if isReview {
+                if action == UNNotificationDefaultActionIdentifier { onReview() }
+            } else if action.hasPrefix(Self.snoozePrefix), let minutes = Int(action.dropFirst(Self.snoozePrefix.count)) {
                 onSnooze(minutes)
             } else if action == UNNotificationDefaultActionIdentifier {
                 onOpen()

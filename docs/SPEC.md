@@ -61,7 +61,7 @@ A personal macOS tool for accounting for a working day across several projects a
 
 - A day is the local calendar date, midnight to midnight. Entries made outside work hours (e.g. 21:00) go into that date's file. No Bonks fire outside work hours.
 - **Last Bonk**: at the end of work hours, a Bonk asks what the user was on. Answering it records the Entry and marks it as the end of the day. The user can also close the day early from the menu or the capture panel.
-- After the day is closed, the **Review** is offered.
+- After the day is closed, the **Review** is offered: a notification that opens it when clicked. It never opens on its own.
 
 ### Projects
 

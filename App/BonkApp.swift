@@ -40,10 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Lock, sleep and idle, for Away.
     let activity = MacActivity()
     private(set) lazy var capture = CapturePanelController { [unowned self] in folder }
-    private(set) lazy var bonks = Bonks(folder: { [unowned self] in folder }) { [unowned self] in
-        // A Bonk due after work hours on a day still open is the Last Bonk: answering it closes the day.
-        capture.show(closingDay: (try? folder.isLastBonkDue()) ?? false, bonk: true)
-    }
+    private(set) lazy var bonks = Bonks(
+        folder: { [unowned self] in folder },
+        answer: { [unowned self] in
+            // A Bonk due after work hours on a day still open is the Last Bonk: answering it closes the day.
+            capture.show(closingDay: (try? folder.isLastBonkDue()) ?? false, bonk: true)
+        },
+        review: { [unowned self] in review(today) })
     private(set) lazy var reviewWindow = ReviewWindowController { [unowned self] in folder }
     private(set) lazy var unknownProjects = UnknownProjects { [preferences] in preferences.folder }
     private(set) lazy var settingsWindow = SettingsWindowController(preferences: preferences)
@@ -67,11 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.bonks.refresh()
             }
         }
-        // The Review is offered as soon as the day is closed.
-        capture.onDayClosed = { [weak self] in
-            guard let self else { return }
-            self.review(self.today)
-        }
+        // The Review is offered (a notification to click) as soon as the day is closed.
+        capture.onDayClosed = { [weak self] in self?.bonks.offerReview() }
         bonks.start()
         unknownProjects.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
