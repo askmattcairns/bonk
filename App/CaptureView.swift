@@ -31,13 +31,17 @@ final class CaptureModel {
     var logAway = false
     /// The Entry closes the day (`(end)`): on for the Last Bonk and "Close day…".
     var closesDay: Bool
+    /// The Resume, shown when a Bonk opened the panel and it's due; nil otherwise.
+    let resume: Resume?
 
     private let folder: DataFolder
     private var projectList: ProjectList?
     private let dismiss: (_ closedDay: Bool) -> Void
 
     /// - Parameter dismiss: closes the panel; `closedDay` is true if an Entry just closed the day.
-    init(folder: DataFolder, closesDay: Bool = false, dismiss: @escaping (_ closedDay: Bool) -> Void) {
+    /// - Parameter bonk: a Bonk opened the panel, so it shows the Resume if one is due.
+    init(folder: DataFolder, closesDay: Bool = false, bonk: Bool = false,
+         dismiss: @escaping (_ closedDay: Bool) -> Void) {
         self.folder = folder
         self.closesDay = closesDay
         self.dismiss = dismiss
@@ -55,8 +59,12 @@ final class CaptureModel {
             error = error ?? failure.localizedDescription
         }
         sinceLastEntry = try? folder.sinceLastEntry()
+        resume = bonk && ((try? folder.isResumeDue()) ?? false) ? try? folder.resume() : nil
         self.error = error
     }
+
+    /// The Standup, read fresh, for "Copy standup".
+    func standup() throws -> Standup { try folder.standup() }
 
     var matches: [Project] { projectList?.matching(query) ?? [] }
 
@@ -143,6 +151,9 @@ struct CaptureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let resume = model.resume {
+                ResumeCard(resume: resume, standup: model.standup)
+            }
             if model.mode == .entry, let since = model.sinceLastEntry {
                 SinceLastEntryHeader(since: since, logAway: $model.logAway)
             }
