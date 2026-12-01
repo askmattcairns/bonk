@@ -25,6 +25,12 @@ struct LineFile {
         try write(text)
     }
 
+    /// Creates the file empty if it doesn't exist; never touches an existing one.
+    func create() throws {
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try write("")
+    }
+
     private func contents() throws -> String {
         do {
             return try String(contentsOf: url, encoding: .utf8)

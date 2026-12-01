@@ -66,6 +66,14 @@ public struct DataFolder: Sendable {
         try log(for: Day(clock(), in: calendar))
     }
 
+    /// Today's day file, for "Edit day". Created empty if it doesn't exist yet,
+    /// so an editor can open it; an existing file is left untouched.
+    public func todayFile() throws -> URL {
+        let file = file(Day(clock(), in: calendar).fileName)
+        try file.create()
+        return file.url
+    }
+
     /// The Project list, read fresh from `projects.md`. Admin is always included.
     public func projects() throws -> ProjectList {
         ProjectsFile.parse(try file(ProjectsFile.name).lines())
