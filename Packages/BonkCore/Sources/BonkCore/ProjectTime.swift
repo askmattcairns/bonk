@@ -31,7 +31,8 @@ public struct ProjectTime: Hashable, Sendable {
 extension DataFolder {
     /// Rough time per Project for today, most time first, keyed by the Project's listed name.
     ///
-    /// Each Entry covers the time from the previous Entry up to its own time.
+    /// Each Entry covers the time from the previous Entry up to its own time,
+    /// less any Away in between (Away the user logged is no longer in the day file).
     /// The first Entry covers from the work-hours start or the first activity,
     /// whichever is later; a first Entry made before then covers nothing.
     /// Entries outside work hours count like any other.
@@ -44,18 +45,35 @@ extension DataFolder {
         var totals: [String: Int] = [:]
         var order: [String] = []
         let list = try projects()
-        for entry in try today().entries {
+        let log = try today()
+        for entry in log.entries {
             let end = entry.time.minutes
             // An Alias or other casing counts as its Project; unknown names stay as written.
             let project = list.project(named: entry.project)?.name ?? entry.project
             if totals[project] == nil { order.append(project) }
-            totals[project, default: 0] += max(0, end - start)
+            totals[project, default: 0] += activeMinutes(from: start, to: end, away: log.away)
             start = end
         }
         return order.enumerated()
             .sorted { (totals[$0.element]!, -$0.offset) > (totals[$1.element]!, -$1.offset) }
             .map { ProjectTime(project: $0.element, minutes: totals[$0.element]!) }
     }
+}
+
+/// Minutes from `start` to `end` (minutes since midnight) not inside an Away period.
+func activeMinutes(from start: Int, to end: Int, away: [AwayPeriod]) -> Int {
+    guard end > start else { return 0 }
+    var active = end - start
+    var counted = start  // Away periods may overlap; count each minute once.
+    for period in away.sorted(by: { $0.start < $1.start }) {
+        let from = max(period.start.minutes, counted)
+        let to = min(period.end.minutes, end)
+        if to > from {
+            active -= to - from
+            counted = to
+        }
+    }
+    return active
 }
 
 extension TimeOfDay {

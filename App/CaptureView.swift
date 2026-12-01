@@ -25,6 +25,10 @@ final class CaptureModel {
     var highlighted = 0
     var isPicking = false
     var error: String?
+    /// The Away periods and Gap the Entry looks back over; nil if they couldn't be read.
+    let sinceLastEntry: SinceLastEntry?
+    /// Log the Away since the last Entry as part of this Entry, instead of leaving it Away.
+    var logAway = false
 
     private let folder: DataFolder
     private let projectList: ProjectList?
@@ -46,6 +50,7 @@ final class CaptureModel {
             project = Project.adminName
             error = error ?? failure.localizedDescription
         }
+        sinceLastEntry = try? folder.sinceLastEntry()
         self.error = error
     }
 
@@ -90,7 +95,7 @@ final class CaptureModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch mode {
-            case .entry: try folder.addEntry(text, project: project)
+            case .entry: try folder.addEntry(text, project: project, logAway: logAway)
             case .thought: try folder.addThought(text, project: thoughtProject)
             }
             dismiss()
@@ -108,6 +113,9 @@ struct CaptureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if model.mode == .entry, let since = model.sinceLastEntry {
+                SinceLastEntryHeader(since: since, logAway: $model.logAway)
+            }
             HStack(spacing: 10) {
                 modeBadge
                 TextField(model.mode == .entry ? "What are you working on?" : "What's for later?",
@@ -190,6 +198,41 @@ struct CaptureView: View {
             if model.options.isEmpty {
                 Text("No Project matches “\(model.query)”").foregroundStyle(.secondary).padding(.horizontal, 8)
             }
+        }
+    }
+}
+
+/// Above the Entry: "Since 11:00 you were…", the Gap it covers, and any Away
+/// since the last Entry with the choice to log it as part of this Entry.
+private struct SinceLastEntryHeader: View {
+    let since: SinceLastEntry
+    @Binding var logAway: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Since \(since.since.description) you were…").font(.callout)
+            if since.gapMinutes > 0 {
+                Text("Gap: \(Self.duration(since.gapMinutes)), covered by this Entry")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !since.away.isEmpty {
+                Toggle(isOn: $logAway) {
+                    Text("Log Away \(since.away.map { "\($0.start)–\($0.end)" }.joined(separator: ", "))"
+                         + " (\(Self.duration(since.away.map(\.minutes).reduce(0, +)))) as part of this Entry")
+                        .font(.caption)
+                }
+                .toggleStyle(.checkbox)
+                .keyboardShortcut("l", modifiers: .command)
+                .help("⌘L")
+            }
+        }
+    }
+
+    static func duration(_ minutes: Int) -> String {
+        switch (minutes / 60, minutes % 60) {
+        case (0, let rest): return "\(rest)m"
+        case (let hours, 0): return "\(hours)h"
+        case (let hours, let rest): return "\(hours)h \(rest)m"
         }
     }
 }

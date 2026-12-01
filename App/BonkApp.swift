@@ -28,8 +28,14 @@ struct BonkApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let capture = CapturePanelController { DataFolder(url: DataFolder.location()) }
-    private(set) lazy var bonks = Bonks(folder: { DataFolder(url: DataFolder.location()) }) { [capture] in
+    /// Lock, sleep and idle, for Away.
+    let activity = MacActivity()
+    private(set) lazy var capture = CapturePanelController { [activity] in
+        DataFolder(url: DataFolder.location(), activity: activity)
+    }
+    private(set) lazy var bonks = Bonks(folder: { [activity] in
+        DataFolder(url: DataFolder.location(), activity: activity)
+    }) { [capture] in
         capture.show()
     }
     private var hotKey: HotKey?
@@ -37,6 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotKey = HotKey { [capture] in capture.show() }
+        // Each inactive stretch is written as Away as soon as it ends, if long enough.
+        activity.start { [weak self] stretch in
+            Task { @MainActor in
+                guard let self else { return }
+                _ = try? DataFolder(url: DataFolder.location(), activity: self.activity).recordAway(stretch)
+                self.bonks.refresh()
+            }
+        }
         bonks.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
     }

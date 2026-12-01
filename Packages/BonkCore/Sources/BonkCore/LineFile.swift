@@ -34,6 +34,17 @@ struct LineFile {
         try write(lines.joined(separator: "\n"))
     }
 
+    /// Removes every line `shouldRemove` picks, leaving the rest and the file's
+    /// final newline as they were.
+    func removeLines(where shouldRemove: (String) -> Bool) throws {
+        let lines = try contents().components(separatedBy: "\n")
+        let kept = lines.enumerated().filter { index, line in
+            index == lines.count - 1 || !shouldRemove(line)  // the last piece follows the final newline
+        }
+        guard kept.count < lines.count else { return }
+        try write(kept.map(\.element).joined(separator: "\n"))
+    }
+
     /// Creates the file empty if it doesn't exist; never touches an existing one.
     func create() throws {
         guard !FileManager.default.fileExists(atPath: url.path) else { return }

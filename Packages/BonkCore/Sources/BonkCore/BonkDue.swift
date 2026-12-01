@@ -18,9 +18,11 @@ extension DataFolder {
         let now = clock()
         let hours = settings.workHours
         if isWorkingDay(now), let end = date(of: hours.end, on: now), now <= end {
-            let clockStart = max(hours.start, try today().entries.last?.time ?? hours.start)
-            // Seam for Away (#8): Away time since clockStart will push this later.
+            let log = try today()
+            let clockStart = max(hours.start, log.entries.last?.time ?? hours.start)
+            let away = log.away + [ongoingAway()].compactMap { $0 }
             if var due = date(of: clockStart, on: now)?.addingTimeInterval(settings.bonkInterval) {
+                due = due.addingTimeInterval(TimeInterval(awayMinutes(after: clockStart, before: due, in: away) * 60))
                 if let snoozedUntil, snoozedUntil > now { due = max(due, snoozedUntil) }
                 if due <= end { return due }
             }
@@ -28,6 +30,36 @@ extension DataFolder {
         return nextWorkingDay(after: now)
             .flatMap { date(of: hours.start, on: $0) }?
             .addingTimeInterval(settings.bonkInterval)
+    }
+
+    /// Away time that holds back a Bonk due at `due` on a clock started at `clockStart`:
+    /// each Away period that begins before the (pushed-back) due time pushes it back
+    /// by the part of it after `clockStart`. Away after the Bonk came due changes nothing.
+    private func awayMinutes(after clockStart: TimeOfDay, before due: Date, in away: [AwayPeriod]) -> Int {
+        var dueMinutes = TimeOfDay(due, in: calendar).minutes
+        var counted = clockStart.minutes  // Away periods may overlap; count each minute once.
+        var total = 0
+        for period in away.sorted(by: { $0.start < $1.start }) where period.start.minutes < dueMinutes {
+            let from = max(period.start.minutes, counted)
+            let to = period.end.minutes
+            if to > from {
+                total += to - from
+                dueMinutes += to - from
+                counted = to
+            }
+        }
+        return total
+    }
+
+    /// The Away period still going on: the Mac has been inactive for at least the
+    /// Away threshold and hasn't come back yet. It runs up to now.
+    func ongoingAway() -> AwayPeriod? {
+        let now = clock()
+        guard let since = activity?.inactiveSince, now.timeIntervalSince(since) >= settings.awayThreshold else {
+            return nil
+        }
+        let start = max(since, calendar.startOfDay(for: now))
+        return AwayPeriod(start: TimeOfDay(start, in: calendar), end: TimeOfDay(now, in: calendar))
     }
 
     private func isWorkingDay(_ date: Date) -> Bool {

@@ -119,6 +119,8 @@ public struct DayLog: Sendable {
     public let fileName: String
     /// The day's Entries in time order.
     public let entries: [Entry]
+    /// The day's Away periods in time order.
+    public let away: [AwayPeriod]
     public let unparsedLines: [UnparsedLine]
 }
 
@@ -131,12 +133,15 @@ enum DayFile {
 
     static func parse(_ lines: [String], fileName: String) -> DayLog {
         var entries: [Entry] = []
+        var away: [AwayPeriod] = []
         var unparsed: [UnparsedLine] = []
         for (index, line) in lines.enumerated() {
             if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
             if let entry = entry(from: line) {
                 entries.append(entry)
-            } else if !isAway(line) {
+            } else if let period = awayPeriod(from: line) {
+                away.append(period)
+            } else {
                 unparsed.append(UnparsedLine(number: index + 1, text: line))
             }
         }
@@ -144,7 +149,9 @@ enum DayFile {
         let sorted = entries.enumerated()
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
             .map(\.element)
-        return DayLog(fileName: fileName, entries: sorted, unparsedLines: unparsed)
+        return DayLog(
+            fileName: fileName, entries: sorted,
+            away: away.sorted { ($0.start, $0.end) < ($1.start, $1.end) }, unparsedLines: unparsed)
     }
 
     private static func entry(from line: String) -> Entry? {
@@ -157,9 +164,10 @@ enum DayFile {
             closesDay: match.5 != nil)
     }
 
-    private static func isAway(_ line: String) -> Bool {
-        guard let match = line.wholeMatch(of: awayLine) else { return false }
-        return TimeOfDay(hour: match.1, minute: match.2) != nil
-            && TimeOfDay(hour: match.3, minute: match.4) != nil
+    static func awayPeriod(from line: String) -> AwayPeriod? {
+        guard let match = line.wholeMatch(of: awayLine),
+              let start = TimeOfDay(hour: match.1, minute: match.2),
+              let end = TimeOfDay(hour: match.3, minute: match.4) else { return nil }
+        return AwayPeriod(start: start, end: end)
     }
 }

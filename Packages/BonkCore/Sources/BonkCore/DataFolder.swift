@@ -9,6 +9,8 @@ public struct DataFolder: Sendable {
     public let url: URL
     public let calendar: Calendar
     public let settings: Settings
+    /// When the Mac was in use; nil if unknown (the CLI).
+    public let activity: (any ActivityProvider)?
     let clock: @Sendable () -> Date
 
     /// - Parameters:
@@ -16,13 +18,18 @@ public struct DataFolder: Sendable {
     ///   - clock: the current time; tests inject a fake one.
     ///   - calendar: decides the local day and `HH:MM` of each record.
     ///   - settings: work hours, Bonk interval, thresholds and scan root.
+    ///   - activity: when the Mac was locked or idle, so an Away period still going
+    ///     on holds back the Bonk clock. Ended stretches reach the day file through
+    ///     `recordAway(_:)`.
     public init(
         url: URL,
         clock: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current,
-        settings: Settings = Settings()
+        settings: Settings = Settings(),
+        activity: (any ActivityProvider)? = nil
     ) {
         self.url = url
+        self.activity = activity
         self.clock = clock
         self.calendar = calendar
         self.settings = settings
@@ -48,10 +55,12 @@ public struct DataFolder: Sendable {
     ///
     /// - Parameter project: a Project name or Alias from `projects.md`, or Admin,
     ///   matched case-insensitively. The Entry records the Project's listed name.
+    ///   - logAway: the user chose to log the Away since the previous Entry as part
+    ///     of this one: those Away lines are removed, so the Entry covers that time.
     /// - Throws: `BonkError.unknownProject` if no Project answers to `project`;
     ///   `BonkError.archivedProject` if it is archived.
     @discardableResult
-    public func addEntry(_ text: String, project: String? = nil) throws -> Entry {
+    public func addEntry(_ text: String, project: String? = nil, logAway: Bool = false) throws -> Entry {
         let project = try project ?? lastUsedProject()
         guard let resolved = try projects().project(named: project) else {
             throw BonkError.unknownProject(project)
@@ -59,7 +68,12 @@ public struct DataFolder: Sendable {
         guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
         let now = clock()
         let entry = Entry(time: TimeOfDay(now, in: calendar), project: resolved.name, text: text)
-        try file(Day(now, in: calendar).fileName).append(entry.line)
+        let day = file(Day(now, in: calendar).fileName)
+        if logAway {
+            let since = try coverageStart(of: today())
+            try day.removeLines { DayFile.awayPeriod(from: $0).map { $0.end > since } ?? false }
+        }
+        try day.append(entry.line)
         return entry
     }
 

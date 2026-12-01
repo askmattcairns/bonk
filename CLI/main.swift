@@ -50,8 +50,10 @@ do {
     case "today" where arguments.count == 1:
         let log = try folder.today()
         warn(log.unparsedLines, in: log.fileName)
-        for entry in log.entries {
-            print(entry)
+        // Entries and Away periods in time order (an Away period sorts by its end).
+        let lines = log.entries.map { ($0.time, "\($0)") } + log.away.map { ($0.end, "\($0)") }
+        for line in lines.enumerated().sorted(by: { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }) {
+            print(line.element.1)
         }
         let times = try folder.timeByProject()
         if !times.isEmpty {
