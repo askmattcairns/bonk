@@ -127,6 +127,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 - One record per line, in time order. `HH:MM` is 24-hour local time.
 - Entry: `- HH:MM [Project] text`. Text may be empty.
 - Away: `- HH:MM–HH:MM away`.
+- Logged Away: `- HH:MM–HH:MM away (logged)`. When the user logs the Away since the previous Entry as part of the next one, its lines are kept and marked `(logged)` in the same write that adds the Entry. Logged Away counts as that Entry's time: it is left out of the Away total, the Gap and Away subtraction.
 - `(end)` suffix marks the Entry that closed the day.
 
 ### inbox.md
@@ -152,7 +153,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 ### Format rules
 
 - Parsing is tolerant: lines that don't match are kept untouched and reported, never dropped.
-- Writes append or replace a single line. Before writing, the app re-reads the file, so edits made in an editor or by the CLI aren't lost.
+- Writes append or replace a single line. Before writing, the app re-reads the file, so edits made in an editor or by the CLI aren't lost. The one exception is logging Away: marking its lines `(logged)` and appending the Entry happen together, in one re-read and one atomic write.
 - Project names are matched case-insensitively, including Aliases. An unknown Project name in a file is shown as-is and offered for adding.
 
 ## CLI (v1)

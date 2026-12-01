@@ -14,20 +14,27 @@ public protocol ActivityProvider: AnyObject, Sendable {
 }
 
 /// Time the Mac was locked or idle for at least the Away threshold.
-/// Written `- HH:MM–HH:MM away` in the day file it ended on.
+/// Written `- HH:MM–HH:MM away` in the day file it ended on. Away the user chose
+/// to log as part of the next Entry is kept, marked `- HH:MM–HH:MM away (logged)`.
 public struct AwayPeriod: Hashable, Sendable, CustomStringConvertible {
+    /// What marks a logged Away line.
+    static let loggedMark = " (logged)"
+
     public let start: TimeOfDay
     public let end: TimeOfDay
+    /// The user logged it as part of the next Entry: it counts as that Entry's time, not Away.
+    public let isLogged: Bool
 
-    public init(start: TimeOfDay, end: TimeOfDay) {
+    public init(start: TimeOfDay, end: TimeOfDay, isLogged: Bool = false) {
         self.start = start
         self.end = end
+        self.isLogged = isLogged
     }
 
     public var minutes: Int { max(0, end.minutes - start.minutes) }
 
-    /// `HH:MM–HH:MM away`.
-    public var description: String { "\(start)–\(end) away" }
+    /// `HH:MM–HH:MM away`, plus ` (logged)` if it was logged.
+    public var description: String { "\(start)–\(end) away" + (isLogged ? Self.loggedMark : "") }
 
     /// The Away period's line in a day file.
     var line: String { "- \(description)" }
@@ -39,7 +46,7 @@ public struct SinceLastEntry: Hashable, Sendable {
     /// first Entry of the day starts (see `DataFolder.timeByProject()`). On a day
     /// off with no known first activity the first Entry covers nothing, so it is now.
     public let since: TimeOfDay
-    /// The Away periods since then. The Entry leaves them out unless the user logs them.
+    /// The Away periods since then (not logged). The Entry leaves them out unless the user logs them.
     public let away: [AwayPeriod]
     /// The Gap: minutes since `since` that are not Away. The Entry covers it by default.
     public let gapMinutes: Int

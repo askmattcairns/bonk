@@ -19,10 +19,16 @@ struct LineFile {
 
     /// Appends `line` as a new last line.
     func append(_ line: String) throws {
-        var text = try contents()
-        if !text.isEmpty && !text.hasSuffix("\n") { text += "\n" }
-        text += line + "\n"
-        try write(text)
+        try update { $0.append(line) }
+    }
+
+    /// Re-reads the file, lets `change` edit its lines, and writes the result back
+    /// atomically in one go, ending with a newline. For a change that must land
+    /// as one write (an Entry together with the Away it logs).
+    func update(_ change: (inout [String]) throws -> Void) throws {
+        var lines = try lines()
+        try change(&lines)
+        try write(lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n")
     }
 
     /// Replaces the line at `index` (0-based, as in `lines()`) with `line`,
@@ -32,17 +38,6 @@ struct LineFile {
         precondition(lines.indices.contains(index), "no line \(index) in \(url.lastPathComponent)")
         lines[index] = line
         try write(lines.joined(separator: "\n"))
-    }
-
-    /// Removes every line `shouldRemove` picks, leaving the rest and the file's
-    /// final newline as they were.
-    func removeLines(where shouldRemove: (String) -> Bool) throws {
-        let lines = try contents().components(separatedBy: "\n")
-        let kept = lines.enumerated().filter { index, line in
-            index == lines.count - 1 || !shouldRemove(line)  // the last piece follows the final newline
-        }
-        guard kept.count < lines.count else { return }
-        try write(kept.map(\.element).joined(separator: "\n"))
     }
 
     /// Creates the file empty if it doesn't exist; never touches an existing one.

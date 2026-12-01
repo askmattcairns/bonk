@@ -124,18 +124,34 @@ struct AwayCoverageTests {
         ])
     }
 
-    @Test("takes in the Away since the previous Entry when the user logs it")
+    @Test("takes in the Away since the previous Entry when the user logs it, keeping it marked as logged")
     func loggedAway() throws {
         fixture.write("2026-12-01.md", "- 08:00-08:30 away\n- 10:00 [Admin] email\n- 10:20–10:40 away\n")
         let folder = fixture.folder(activity: activity)
         fixture.away(activity, from: "2026-12-01 11:00", to: "2026-12-01 11:45")
         fixture.set("2026-12-01 12:15")
         try folder.addEntry("offsite with client", project: "Bonk", logAway: true)
-        // Both Away periods since the 10:00 Entry become part of it; the earlier one stays.
-        #expect(fixture.read("2026-12-01.md")
-                == "- 08:00-08:30 away\n- 10:00 [Admin] email\n- 12:15 [Bonk] offsite with client\n")
+        // Both Away periods since the 10:00 Entry become part of it; the earlier one stays Away.
+        #expect(fixture.read("2026-12-01.md") == """
+            - 08:00-08:30 away
+            - 10:00 [Admin] email
+            - 10:20–10:40 away (logged)
+            - 11:00–11:45 away (logged)
+            - 12:15 [Bonk] offsite with client
+
+            """)
         #expect(try folder.timeByProject().first == ProjectTime(project: "Bonk", minutes: 135))
+        let log = try folder.today()
+        #expect(log.away == [AwayPeriod(start: TimeOfDay(hour: 8, minute: 0), end: TimeOfDay(hour: 8, minute: 30))])
+        #expect(log.loggedAway == [
+            AwayPeriod(start: TimeOfDay(hour: 10, minute: 20), end: TimeOfDay(hour: 10, minute: 40), isLogged: true),
+            AwayPeriod(start: TimeOfDay(hour: 11, minute: 0), end: TimeOfDay(hour: 11, minute: 45), isLogged: true),
+        ])
+        #expect(log.unparsedLines.isEmpty)
+        #expect(try folder.review(of: Day(year: 2026, month: 12, day: 1)).awayMinutes == 30)
+        #expect(try folder.sinceLastEntry().away.isEmpty)
     }
+
 }
 
 /// 2026-12-01 is a Tuesday.

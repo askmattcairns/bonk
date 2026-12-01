@@ -126,8 +126,11 @@ public struct DayLog: Sendable {
     public let day: Day
     /// The day's Entries in time order.
     public let entries: [Entry]
-    /// The day's Away periods in time order.
+    /// The day's Away periods in time order, leaving out logged ones.
     public let away: [AwayPeriod]
+    /// Away the user logged as part of an Entry, in time order. It counts as that
+    /// Entry's time, so it is in neither the Away total nor the Gap.
+    public let loggedAway: [AwayPeriod]
     public let unparsedLines: [UnparsedLine]
 
     /// Whether an Entry closed the day (its `(end)` suffix). Entries may follow it.
@@ -148,7 +151,7 @@ enum DayFile {
     nonisolated(unsafe) private static let entryLine =
         /^- (\d\d):(\d\d) \[([^\]]+)\](?: (.*?))?( \(end\))?$/
     nonisolated(unsafe) private static let awayLine =
-        /^- (\d\d):(\d\d)[–-](\d\d):(\d\d) away$/
+        /^- (\d\d):(\d\d)[–-](\d\d):(\d\d) away( \(logged\))?$/
 
     static func parse(_ lines: [String], day: Day) -> DayLog {
         var entries: [Entry] = []
@@ -168,9 +171,12 @@ enum DayFile {
         let sorted = entries.enumerated()
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
             .map(\.element)
+        let byTime = { (a: AwayPeriod, b: AwayPeriod) in (a.start, a.end) < (b.start, b.end) }
         return DayLog(
             day: day, entries: sorted,
-            away: away.sorted { ($0.start, $0.end) < ($1.start, $1.end) }, unparsedLines: unparsed)
+            away: away.filter { !$0.isLogged }.sorted(by: byTime),
+            loggedAway: away.filter(\.isLogged).sorted(by: byTime),
+            unparsedLines: unparsed)
     }
 
     private static func entry(from line: String) -> Entry? {
@@ -187,6 +193,6 @@ enum DayFile {
         guard let match = line.wholeMatch(of: awayLine),
               let start = TimeOfDay(hour: match.1, minute: match.2),
               let end = TimeOfDay(hour: match.3, minute: match.4) else { return nil }
-        return AwayPeriod(start: start, end: end)
+        return AwayPeriod(start: start, end: end, isLogged: match.5 != nil)
     }
 }

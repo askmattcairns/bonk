@@ -78,7 +78,8 @@ public struct DataFolder: Sendable {
     /// - Parameter project: a Project name or Alias from `projects.md`, or Admin,
     ///   matched case-insensitively. The Entry records the Project's listed name.
     ///   - logAway: the user chose to log the Away since the previous Entry as part
-    ///     of this one: those Away lines are removed, so the Entry covers that time.
+    ///     of this one: those Away lines are kept, marked `(logged)`, so the Entry
+    ///     covers that time. The marks and the Entry land in one write.
     ///   - closesDay: the Entry closes the day (the Last Bonk, or "Close day"):
     ///     it is written with the `(end)` suffix.
     /// - Throws: `BonkError.unknownProject` if no Project answers to `project`;
@@ -95,12 +96,17 @@ public struct DataFolder: Sendable {
         let now = clock()
         let entry = Entry(
             time: TimeOfDay(now, in: calendar), project: resolved.name, text: text, closesDay: closesDay)
-        let day = file(Day(now, in: calendar).fileName)
-        if logAway {
-            let since = try coverageStart(of: today()) ?? TimeOfDay(now, in: calendar)
-            try day.removeLines { DayFile.awayPeriod(from: $0).map { $0.end > since } ?? false }
+        let day = Day(now, in: calendar)
+        try file(day.fileName).update { lines in
+            if logAway, let since = coverageStart(of: DayFile.parse(lines, day: day)) {
+                for index in lines.indices {
+                    guard let away = DayFile.awayPeriod(from: lines[index]), !away.isLogged, away.end > since
+                    else { continue }
+                    lines[index] += AwayPeriod.loggedMark
+                }
+            }
+            lines.append(entry.line)
         }
-        try day.append(entry.line)
         return entry
     }
 

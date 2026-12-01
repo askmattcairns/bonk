@@ -54,8 +54,8 @@ do {
     case "today" where arguments.count == 1:
         let log = try folder.today()
         warn(log.unparsedLines, in: log.fileName)
-        // Entries and Away periods in time order (an Away period sorts by its end).
-        let lines = log.entries.map { ($0.time, "\($0)") } + log.away.map { ($0.end, "\($0)") }
+        // Entries and Away periods, logged ones too, in time order (an Away period sorts by its end).
+        let lines = log.entries.map { ($0.time, "\($0)") } + (log.away + log.loggedAway).map { ($0.end, "\($0)") }
         for line in lines.enumerated().sorted(by: { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }) {
             print(line.element.1)
         }
