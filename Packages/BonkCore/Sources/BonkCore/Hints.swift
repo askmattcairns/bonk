@@ -66,14 +66,17 @@ extension DataFolder {
     public func hints(during period: DateInterval) throws -> [ProjectHints] {
         guard let git else { return [] }
         return try projects().projects.compactMap { project in
-            let commits = project.repos.flatMap { path -> [Commit] in
-                let repo = Self.repoURL(path)
-                guard let author = git.authorEmail(in: repo) else { return [] }
-                return (try? git.commits(in: repo, author: author, during: period)) ?? []
-            }
+            let commits = project.repos.flatMap { myCommits(in: Self.repoURL($0), during: period, git: git) }
             guard !commits.isEmpty else { return nil }
             return ProjectHints(project: project.name, commits: commits.sorted { $0.date < $1.date })
         }
+    }
+
+    /// My commits in `repo` during `period`: those by my author email there. None
+    /// if the repo has no email or can't be read.
+    func myCommits(in repo: URL, during period: DateInterval, git: any GitHistory) -> [Commit] {
+        guard let author = git.authorEmail(in: repo) else { return [] }
+        return (try? git.commits(in: repo, author: author, during: period)) ?? []
     }
 
     static func repoURL(_ path: String) -> URL {

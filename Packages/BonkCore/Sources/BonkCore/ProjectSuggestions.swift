@@ -58,9 +58,9 @@ extension DataFolder {
         let repos = (try? git.repositories(under: Self.repoURL(settings.scanRoot))) ?? []
         return repos.compactMap { repo in
             let path = repo.standardizedFileURL.path
-            guard !skipped.contains(path), let author = git.authorEmail(in: repo),
-                  let commits = try? git.commits(in: repo, author: author, during: today),
-                  !commits.isEmpty else { return nil }
+            guard !skipped.contains(path) else { return nil }
+            let commits = myCommits(in: repo, during: today, git: git)
+            guard !commits.isEmpty else { return nil }
             return ProjectSuggestion(
                 repo: (path as NSString).abbreviatingWithTildeInPath,
                 name: repo.lastPathComponent,

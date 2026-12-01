@@ -115,7 +115,7 @@ extension DataFolder {
     /// The `count`th working day before `day`; nil if no weekday is a working day.
     func workingDay(_ count: Int, before day: Day) -> Day? {
         guard !settings.workHours.weekdays.isEmpty,
-              var date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day))
+              var date = date(of: day)
         else { return nil }
         var found = 0
         while found < count {

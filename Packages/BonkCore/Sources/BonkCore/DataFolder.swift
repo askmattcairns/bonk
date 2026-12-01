@@ -88,11 +88,7 @@ public struct DataFolder: Sendable {
     public func addEntry(
         _ text: String, project: String? = nil, logAway: Bool = false, closesDay: Bool = false
     ) throws -> Entry {
-        let project = try project ?? lastUsedProject()
-        guard let resolved = try projects().project(named: project) else {
-            throw BonkError.unknownProject(project)
-        }
-        guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
+        let resolved = try projectForNewRecord(named: project ?? lastUsedProject())
         let now = clock()
         let entry = Entry(
             time: TimeOfDay(now, in: calendar), project: resolved.name, text: text, closesDay: closesDay)
@@ -139,6 +135,14 @@ public struct DataFolder: Sendable {
     /// The Project list, read fresh from `projects.md`. Admin is always included.
     public func projects() throws -> ProjectList {
         ProjectsFile.parse(try file(ProjectsFile.name).lines())
+    }
+
+    /// The Project a new Entry or Thought goes to: the one that answers to `name`.
+    /// - Throws: `BonkError.unknownProject` if none does; `BonkError.archivedProject` if it is archived.
+    func projectForNewRecord(named name: String) throws -> Project {
+        guard let project = try projects().project(named: name) else { throw BonkError.unknownProject(name) }
+        guard !project.isArchived else { throw BonkError.archivedProject(project.name) }
+        return project
     }
 
     /// The listed name of the Project of the most recent Entry, today or on an earlier

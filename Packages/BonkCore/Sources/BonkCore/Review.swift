@@ -62,6 +62,12 @@ extension DataFolder {
             thoughts: try reviewThoughts(of: day))
     }
 
+    /// The Thoughts for `day`'s Review, in file order: those captured that day and
+    /// still Kept, plus those triaged Done or Dropped that day.
+    func reviewThoughts(of day: Day) throws -> [Thought] {
+        try inbox().thoughts.filter { $0.day == day }
+    }
+
     /// Hints for the whole of `day`, up to now.
     private func hints(on day: Day) throws -> [ProjectHints] {
         guard let start = date(of: day),

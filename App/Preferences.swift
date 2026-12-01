@@ -26,9 +26,10 @@ final class Preferences {
         settings = BonkCore.Settings(preferences: defaults)
     }
 
-    /// The data folder for the current Settings (`BONK_DIR` still wins).
+    /// The data folder for the current Settings (`BONK_DIR` still wins). Every
+    /// change is saved before anyone hears of it, so this reads what `settings` holds.
     var folder: DataFolder {
-        DataFolder(url: DataFolder.location(configured: settings.dataFolder), settings: settings)
+        DataFolder.configured(preferences: defaults)
     }
 
     /// Launch at login defaults to on: on launch, brings the login item in line

@@ -1,23 +1,5 @@
 import Foundation
 
-extension Thought {
-    /// The date on the Thought's line: when it was captured if Kept, otherwise
-    /// when it was triaged.
-    public var day: Day {
-        switch state {
-        case .kept(let day), .done(let day), .dropped(let day): day
-        }
-    }
-}
-
-extension DataFolder {
-    /// The Thoughts for `day`'s Review, in file order: those captured that day and
-    /// still Kept, plus those triaged Done or Dropped that day.
-    func reviewThoughts(of day: Day) throws -> [Thought] {
-        try inbox().thoughts.filter { $0.day == day }
-    }
-}
-
 /// A triage outcome for a Thought.
 public enum Triage: Hashable, Sendable, CaseIterable {
     /// Stays in the Inbox.
@@ -41,7 +23,7 @@ extension DataFolder {
     ///   (edited or triaged elsewhere since it was read).
     @discardableResult
     public func triage(_ thought: Thought, as outcome: Triage) throws -> Thought {
-        let file = LineFile(url: url.appendingPathComponent(InboxFile.name))
+        let file = file(InboxFile.name)
         guard let index = try file.lines().firstIndex(where: { InboxFile.thought(from: $0) == thought }) else {
             throw BonkError.thoughtNotFound(thought.text)
         }

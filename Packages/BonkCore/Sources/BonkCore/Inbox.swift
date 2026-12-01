@@ -27,6 +27,14 @@ public struct Thought: Hashable, Sendable, CustomStringConvertible {
         if case .kept = state { true } else { false }
     }
 
+    /// The date on the Thought's line: when it was captured if Kept, otherwise
+    /// when it was triaged.
+    public var day: Day {
+        switch state {
+        case .kept(let day), .done(let day), .dropped(let day): day
+        }
+    }
+
     /// `text [Project] (date)`, the line without its checkbox.
     public var description: String {
         var line = text
@@ -62,16 +70,9 @@ extension DataFolder {
     public func addThought(_ text: String, project: String? = nil) throws -> Thought {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw BonkError.emptyThought }
-        var name: String?
-        if let project {
-            guard let resolved = try projects().project(named: project) else {
-                throw BonkError.unknownProject(project)
-            }
-            guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
-            name = resolved.name
-        }
+        let name = try project.map { try projectForNewRecord(named: $0).name }
         let thought = Thought(text: text, project: name, state: .kept(captured: Day(clock(), in: calendar)))
-        try LineFile(url: url.appendingPathComponent(InboxFile.name)).append(thought.line)
+        try file(InboxFile.name).append(thought.line)
         return thought
     }
 }
@@ -88,7 +89,7 @@ public struct Inbox: Sendable {
 extension DataFolder {
     /// The Inbox, read fresh from `inbox.md`; empty if the file doesn't exist.
     public func inbox() throws -> Inbox {
-        InboxFile.parse(try LineFile(url: url.appendingPathComponent(InboxFile.name)).lines())
+        InboxFile.parse(try file(InboxFile.name).lines())
     }
 }
 
@@ -96,27 +97,15 @@ extension DataFolder {
 enum InboxFile {
     static let name = "inbox.md"
     nonisolated(unsafe) private static let thoughtLine =
-        /^- \[([ x-])\] (.+?)(?: \[([^\[\]]+)\])? \((?:(done|dropped) )?(\d{4})-(\d\d)-(\d\d)\)$/
+        /^- \[([ x-])\] (.+?)(?: \[([^\[\]]+)\])? \((?:(done|dropped) )?(\d{4}-\d\d-\d\d)\)$/
 
     static func parse(_ lines: [String]) -> Inbox {
-        var thoughts: [Thought] = []
-        var unparsed: [UnparsedLine] = []
-        for (index, line) in lines.enumerated() {
-            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-            if let thought = thought(from: line) {
-                thoughts.append(thought)
-            } else {
-                unparsed.append(UnparsedLine(number: index + 1, text: line))
-            }
-        }
-        return Inbox(thoughts: thoughts, unparsedLines: unparsed)
+        let parsed = parseLines(lines, thought(from:))
+        return Inbox(thoughts: parsed.records, unparsedLines: parsed.unparsed)
     }
 
     static func thought(from line: String) -> Thought? {
-        guard let match = line.wholeMatch(of: thoughtLine),
-              let year = Int(match.5), let month = Int(match.6), let dayOfMonth = Int(match.7),
-              (1...12).contains(month), (1...31).contains(dayOfMonth) else { return nil }
-        let day = Day(year: year, month: month, day: dayOfMonth)
+        guard let match = line.wholeMatch(of: thoughtLine), let day = Day(String(match.5)) else { return nil }
         let state: Thought.State
         switch (match.1, match.4) {
         case (" ", nil): state = .kept(captured: day)

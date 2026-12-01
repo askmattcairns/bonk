@@ -7,8 +7,7 @@ extension DataFolder {
     /// archived, in `projects.md` order, with Admin first.
     public func activeProjects() throws -> [Project] {
         let active = try projects().projects.filter { !$0.isArchived }
-        let isAdmin = { (project: Project) in project.answers(to: Project.adminName) }
-        return active.filter(isAdmin) + active.filter { !isAdmin($0) }
+        return active.filter(\.isAdmin) + active.filter { !$0.isAdmin }
     }
 
     /// The Project names in `log` that no Project or Alias answers to (archived
@@ -81,7 +80,7 @@ extension DataFolder {
     @discardableResult
     public func archiveProject(_ name: String) throws -> Project {
         try changeProject(named: name) { current in
-            if current.answers(to: Project.adminName) { throw BonkError.cannotArchiveAdmin }
+            if current.isAdmin { throw BonkError.cannotArchiveAdmin }
             return current.with(isArchived: true)
         }
     }
@@ -95,7 +94,7 @@ extension DataFolder {
     public func renameProject(_ name: String, to newName: String) throws -> Project {
         let valid = try ProjectsFile.validName(newName)
         return try changeProject(named: name) { current in
-            if current.answers(to: Project.adminName) { throw BonkError.cannotRenameAdmin }
+            if current.isAdmin { throw BonkError.cannotRenameAdmin }
             try requireUnused(valid, asGiven: newName)
             return current.with(name: valid, aliases: current.aliases + [current.name])
         }

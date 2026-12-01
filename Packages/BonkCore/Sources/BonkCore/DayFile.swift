@@ -153,20 +153,18 @@ enum DayFile {
     nonisolated(unsafe) private static let awayLine =
         /^- (\d\d):(\d\d)[–-](\d\d):(\d\d) away( \(logged\))?$/
 
+    private enum Record {
+        case entry(Entry)
+        case away(AwayPeriod)
+    }
+
     static func parse(_ lines: [String], day: Day) -> DayLog {
-        var entries: [Entry] = []
-        var away: [AwayPeriod] = []
-        var unparsed: [UnparsedLine] = []
-        for (index, line) in lines.enumerated() {
-            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-            if let entry = entry(from: line) {
-                entries.append(entry)
-            } else if let period = awayPeriod(from: line) {
-                away.append(period)
-            } else {
-                unparsed.append(UnparsedLine(number: index + 1, text: line))
-            }
+        let parsed = parseLines(lines) { line -> Record? in
+            entry(from: line).map(Record.entry) ?? awayPeriod(from: line).map(Record.away)
         }
+        let entries = parsed.records.compactMap { if case .entry(let entry) = $0 { entry } else { nil } }
+        let away = parsed.records.compactMap { if case .away(let period) = $0 { period } else { nil } }
+        let unparsed = parsed.unparsed
         // Stable sort: Entries at the same minute keep their file order.
         let sorted = entries.enumerated()
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }

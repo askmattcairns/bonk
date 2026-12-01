@@ -18,6 +18,9 @@ public struct Project: Hashable, Sendable {
         self.isArchived = isArchived
     }
 
+    /// Whether this is Admin, the always-present Project.
+    public var isAdmin: Bool { answers(to: Self.adminName) }
+
     /// Whether `name` is this Project's name or one of its Aliases, ignoring case.
     func answers(to name: String) -> Bool {
         ([self.name] + aliases).contains { $0.caseInsensitiveCompare(name) == .orderedSame }
@@ -42,20 +45,12 @@ enum ProjectsFile {
     nonisolated(unsafe) private static let archivedAnnotation = /\s*\(archived\)$/
 
     static func parse(_ lines: [String]) -> ProjectList {
-        var projects: [Project] = []
-        var unparsed: [UnparsedLine] = []
-        for (index, line) in lines.enumerated() {
-            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-            if let project = project(from: line) {
-                projects.append(project)
-            } else {
-                unparsed.append(UnparsedLine(number: index + 1, text: line))
-            }
-        }
-        if !projects.contains(where: { $0.answers(to: Project.adminName) }) {
+        let parsed = parseLines(lines, project(from:))
+        var projects = parsed.records
+        if !projects.contains(where: \.isAdmin) {
             projects.insert(Project(name: Project.adminName), at: 0)
         }
-        return ProjectList(projects: projects, unparsedLines: unparsed)
+        return ProjectList(projects: projects, unparsedLines: parsed.unparsed)
     }
 
     /// Peels annotations off the end of the line until only the name is left.
