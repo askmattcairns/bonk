@@ -21,6 +21,8 @@ public enum BonkError: Error, Equatable, Sendable {
     case cannotRenameAdmin
     /// The Project is archived, so new Entries can't go to it.
     case archivedProject(String)
+    /// No line in `inbox.md` reads as this Thought any more.
+    case thoughtNotFound(String)
 }
 
 extension BonkError: LocalizedError {
@@ -44,6 +46,8 @@ extension BonkError: LocalizedError {
             "Admin can't be renamed."
         case .archivedProject(let name):
             "\(name) is archived. Remove (archived) from its line in projects.md to log to it again."
+        case .thoughtNotFound(let text):
+            "The Thought \"\(text)\" has changed in inbox.md since it was read."
         }
     }
 }

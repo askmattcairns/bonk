@@ -36,6 +36,9 @@ public struct Review: Sendable {
     public let unparsedLines: [UnparsedLine]
     /// The day's Hints: the user's commits that day in linked repos, by Project.
     public let hints: [ProjectHints]
+    /// The day's Thoughts for triage: captured that day and still Kept, or
+    /// triaged Done or Dropped that day, in `inbox.md` order.
+    public let thoughts: [Thought]
 
     /// Minutes covered by Entries, all Projects together.
     public var trackedMinutes: Int { projects.map(\.time.minutes).reduce(0, +) }
@@ -55,7 +58,8 @@ extension DataFolder {
             isClosed: log.isClosed,
             unknownProjects: try unknownProjects(in: log),
             unparsedLines: log.unparsedLines,
-            hints: try hints(on: day))
+            hints: try hints(on: day),
+            thoughts: try reviewThoughts(of: day))
     }
 
     /// Hints for the whole of `day`, up to now.

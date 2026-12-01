@@ -112,7 +112,7 @@ enum InboxFile {
         return Inbox(thoughts: thoughts, unparsedLines: unparsed)
     }
 
-    private static func thought(from line: String) -> Thought? {
+    static func thought(from line: String) -> Thought? {
         guard let match = line.wholeMatch(of: thoughtLine),
               let year = Int(match.5), let month = Int(match.6), let dayOfMonth = Int(match.7),
               (1...12).contains(month), (1...31).contains(dayOfMonth) else { return nil }
