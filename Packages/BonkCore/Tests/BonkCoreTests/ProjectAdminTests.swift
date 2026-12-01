@@ -13,6 +13,15 @@ struct ProjectAdminTests {
         #expect(try fixture.folder.activeProjects().map(\.name) == ["Admin", "ClientGiant", "Bonk"])
     }
 
+    @Test("the picker's filter never offers an archived Project, even by name or Alias")
+    func filterHidesArchived() throws {
+        let fixture = Fixture()
+        fixture.write("projects.md", Self.projectsFile + "- Older (aliases: Thing2) (archived)\n")
+        let list = try fixture.folder.projects()
+        #expect(list.matching("").map(\.name) == ["Admin", "ClientGiant", "Bonk"])
+        #expect(list.matching("thing").isEmpty)
+    }
+
     @Test("Admin stays in the picker even if projects.md marks it archived")
     func adminNeverArchivedByHand() throws {
         let fixture = Fixture()
@@ -175,6 +184,23 @@ struct ProjectAdminTests {
         #expect(throws: BonkError.invalidProjectName("x [y]")) { try fixture.folder.renameProject("Bonk", to: "x [y]") }
         #expect(throws: BonkError.unknownProject("Nope")) { try fixture.folder.addAlias("N", to: "Nope") }
         #expect(fixture.read("projects.md") == Self.projectsFile)
+    }
+
+    @Test("time per Project counts an Alias or other casing as its Project; unknown names stay as written")
+    func timeResolvesAliases() throws {
+        let fixture = Fixture(now: "2026-12-01 15:00")
+        fixture.write("projects.md", Self.projectsFile)
+        fixture.write("2026-12-01.md", """
+            - 10:00 [Bonk] a
+            - 11:00 [worklog] b
+            - 11:30 [Mystery] c
+            - 12:00 [BONK] d
+
+            """)
+        #expect(try fixture.folder.timeByProject() == [
+            ProjectTime(project: "Bonk", minutes: 150),
+            ProjectTime(project: "Mystery", minutes: 30),
+        ])
     }
 
     @Test("an unknown Project name in a day file is kept as written and offered for adding")
