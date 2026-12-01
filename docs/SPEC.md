@@ -51,7 +51,8 @@ A personal macOS tool for accounting for a working day across several projects a
 ### Entries and time
 
 - An Entry looks back: it covers the time from the previous Entry (or the end of the last Away period, if later) up to the Entry's own time.
-- The first Entry of a day covers time from the start of work hours, or from the first time the Mac was active that day, whichever is later.
+- The first Entry of a day covers time from the start of work hours, or from the first time the Mac was active that day, whichever is later. The first activity is read from the day file: an overnight Away period is recorded from 00:00 in the day it ended, so its end is when the Mac was first used.
+- On a day off (outside the work-hours weekdays) the first Entry covers from the first activity. If that isn't known (no Away from 00:00, e.g. only the CLI was used), the first Entry covers nothing; later Entries count as usual.
 - Rough time per Project = the sum of what its Entries cover, rounded to the nearest 15 minutes for display.
 - **Away**: the Mac locked or idle for more than 15 minutes. The app records each Away period in the day file. Away time is excluded from Entries unless the user chooses to log it in the next Entry.
 - **Gap**: work-hours time covered by neither an Entry nor Away. In practice it's the time before a Bonk is answered; the next Entry covers it by default.
@@ -60,7 +61,7 @@ A personal macOS tool for accounting for a working day across several projects a
 
 - A day is the local calendar date, midnight to midnight. Entries made outside work hours (e.g. 21:00) go into that date's file. No Bonks fire outside work hours.
 - **Last Bonk**: at the end of work hours, a Bonk asks what the user was on. Answering it records the Entry and marks it as the end of the day. The user can also close the day early from the menu or the capture panel.
-- After the day is closed, the **Review** is offered.
+- After the day is closed, the **Review** is offered: a notification that opens it when clicked. It never opens on its own.
 
 ### Projects
 
@@ -68,7 +69,7 @@ A personal macOS tool for accounting for a working day across several projects a
 - **Admin** always exists and cannot be archived. It is for non-project work: support, email, and ideas that span several Projects.
 - A Project may be linked to one or more git repository paths.
 - Projects are never deleted or renamed in place. A Project can be archived (**Archived Project**: hidden from the picker, kept in history). To rename, the old name becomes an **Alias** of the new one, so old day files still resolve.
-- Project suggestions: if Bonk sees commits by the user today in a git repo under the scan root (default `~/code`) that isn't linked to any Project, it offers "Add <repo> as a Project, or link it to an existing one?" Dismissed suggestions are remembered.
+- Project suggestions: if Bonk sees commits by the user today in a git repo under the scan root (default `~/code`) that isn't linked to any Project, it offers "Add <repo> as a Project, or link it to an existing one?" in the next Bonk panel. Repos linked to any Project (archived ones included) aren't suggested. Dismissed suggestions are remembered in `dismissed-repos.md` and never suggested again.
 
 ### Thoughts
 
@@ -79,6 +80,8 @@ A personal macOS tool for accounting for a working day across several projects a
 ## Hints
 
 - Source (v1): `git log` of each linked repo, filtered to the user's git author email, for the period an Entry covers or for the whole day.
+- The user's author email is `git config user.email` read in each repo, so a repo's own setting wins over the global `~/.gitconfig`. A repo with no email gives no Hints.
+- Commits on any branch count (merges don't), by commit date.
 - Shown beside the capture panel during a Bonk ("3 commits to ClientGiant API"), and in the Review.
 - A Hint is never turned into an Entry automatically.
 - Second step after v1: pull requests opened, merged or reviewed, via `gh`.
@@ -109,6 +112,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 - `YYYY-MM-DD.md`: one per day, the Log.
 - `inbox.md`: all Thoughts.
 - `projects.md`: the Project list.
+- `dismissed-repos.md`: repos whose Project suggestion was dismissed, one `- <repo path>` per line. Like the other files, lines that don't parse are kept untouched and reported (in the Bonk panel's suggestions). It lives beside `projects.md` rather than in app preferences because, like a repo link, a dismissal is a decision about the user's Projects, not a machine setting: it is plain text the user can edit to bring a suggestion back, and it syncs with the rest of the data.
 - Settings (work hours, interval, thresholds, hotkey, scan root, data folder) live in app preferences, not in the data folder.
 
 ### Day file
@@ -123,6 +127,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 - One record per line, in time order. `HH:MM` is 24-hour local time.
 - Entry: `- HH:MM [Project] text`. Text may be empty.
 - Away: `- HH:MM–HH:MM away`.
+- Logged Away: `- HH:MM–HH:MM away (logged)`. When the user logs the Away since the previous Entry as part of the next one, its lines are kept and marked `(logged)` in the same write that adds the Entry. Logged Away counts as that Entry's time: it is left out of the Away total, the Gap and Away subtraction.
 - `(end)` suffix marks the Entry that closed the day.
 
 ### inbox.md
@@ -148,7 +153,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 ### Format rules
 
 - Parsing is tolerant: lines that don't match are kept untouched and reported, never dropped.
-- Writes append or replace a single line. Before writing, the app re-reads the file, so edits made in an editor or by the CLI aren't lost.
+- Writes append or replace a single line. Before writing, the app re-reads the file, so edits made in an editor or by the CLI aren't lost. The one exception is logging Away: marking its lines `(logged)` and appending the Entry happen together, in one re-read and one atomic write.
 - Project names are matched case-insensitively, including Aliases. An unknown Project name in a file is shown as-is and offered for adding.
 
 ## CLI (v1)
@@ -158,9 +163,13 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 | `bonk "text" [-p Project]` | Adds an Entry now. Project defaults to the last used. |
 | `bonk later "text" [-p Project]` | Adds a Thought to the Inbox. |
 | `bonk today` | Prints today's Log with rough time per Project. |
+| `bonk review [YYYY-MM-DD]` | Prints a day's Review (default today). |
 | `bonk inbox` | Lists Kept Thoughts. |
+| `bonk resume` | Prints the Resume: the last Entry, each recently active Project's last Entry and its Kept Thoughts. |
+| `bonk standup` | Prints the Standup (markdown) for the previous working day. |
+| `bonk --version` | Prints Bonk's version. |
 
-The CLI reads the data folder from the app's preferences, or from `BONK_DIR` if set.
+The CLI reads the data folder from the app's preferences (domain `com.mattcairns.bonk`, see ADR 0002), or from `BONK_DIR` if set.
 
 ## Defaults
 
@@ -169,7 +178,7 @@ The CLI reads the data folder from the app's preferences, or from `BONK_DIR` if 
 | Work hours | Mon–Fri 09:00–17:30 |
 | Bonk interval | 60 min |
 | Away threshold | 15 min idle or locked |
-| Long-break Resume threshold | 2 h Away |
+| Resume threshold | 2 h Away |
 | Hotkey | ⌃⌥Space |
 | Launch at login | On |
 | Git scan root | `~/code` |

@@ -1,0 +1,5 @@
+# Share Settings through the app's preferences domain
+
+Settings live in the app's own preferences domain, `com.mattcairns.bonk` (`~/Library/Preferences/com.mattcairns.bonk.plist`), one plain key per setting (`dataFolder`, `workDays`, `workStart`, `bonkIntervalMinutes`, …). The app uses `UserDefaults.standard`; the CLI opens the same domain by name with `UserDefaults(suiteName:)`, which works because neither is sandboxed. `BonkCore`'s `Settings(preferences:)` and `save(to:)` own the keys, so both sides read them one way, and `DataFolder.configured()` resolves the folder as `BONK_DIR`, else the saved data folder, else `iCloud Drive/Bonk/`.
+
+We didn't use an app group: it needs signing with a team and entitlements on both targets for no gain while unsandboxed. We didn't put a settings file in the data folder, since the data folder is itself a setting and may sync to other Macs with different needs. If the app is ever sandboxed, this moves to an app-group suite. `defaults read com.mattcairns.bonk` shows the current values.

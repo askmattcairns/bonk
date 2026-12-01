@@ -1,0 +1,63 @@
+name: Bonk
+options:
+  bundleIdPrefix: com.mattcairns
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+packages:
+  BonkCore:
+    path: Packages/BonkCore
+targets:
+  Bonk:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: BonkCore
+        product: BonkCore
+      - package: BonkCore
+        product: BonkGit
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Bonk
+        # Menu-bar only: no Dock icon, no app menu.
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mattcairns.bonk
+        GENERATE_INFOPLIST_FILE: YES
+        # App/AppIcon.icon: Icon Composer file built from the
+        # brain.filled.head.profile SF Symbol.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  bonk-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - CLI
+    dependencies:
+      - package: BonkCore
+    settings:
+      base:
+        PRODUCT_NAME: bonk
+schemes:
+  Bonk:
+    build:
+      targets:
+        Bonk: all
+    run:
+      config: Debug
+  bonk-cli:
+    build:
+      targets:
+        bonk-cli: all
+    run:
+      config: Debug
