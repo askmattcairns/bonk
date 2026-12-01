@@ -8,7 +8,7 @@ struct BonkApp: App {
 
     var body: some Scene {
         // While a Bonk is due, BonkStatusItem's due icon stands in for this menu.
-        MenuBarExtra("Bonk", systemImage: "hammer", isInserted: notDue) {
+        MenuBarExtra("Bonk", systemImage: "brain.filled.head.profile",isInserted: notDue) {
             Button("New Entry…") { delegate.capture.show() }
                 .keyboardShortcut(delegate.preferences.settings.hotKey.shortcut)
             Button("Edit day") { delegate.editDay() }
