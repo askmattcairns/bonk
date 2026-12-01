@@ -7,8 +7,86 @@ public struct DataFolder: Sendable {
     public static let version = "0.1.0"
 
     public let url: URL
+    public let calendar: Calendar
+    public let settings: Settings
+    private let clock: @Sendable () -> Date
 
-    public init(url: URL) {
+    /// - Parameters:
+    ///   - url: the data folder.
+    ///   - clock: the current time; tests inject a fake one.
+    ///   - calendar: decides the local day and `HH:MM` of each record.
+    ///   - settings: work hours, Bonk interval, thresholds and scan root.
+    public init(
+        url: URL,
+        clock: @escaping @Sendable () -> Date = { Date() },
+        calendar: Calendar = .current,
+        settings: Settings = Settings()
+    ) {
         self.url = url
+        self.clock = clock
+        self.calendar = calendar
+        self.settings = settings
+    }
+
+    /// Where the data folder is: `BONK_DIR` if set (a leading `~` is expanded),
+    /// otherwise `iCloud Drive/Bonk/`.
+    public static func location(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        if let override = environment["BONK_DIR"], !override.isEmpty {
+            if override == "~" { return home }
+            if override.hasPrefix("~/") {
+                return home.appendingPathComponent(String(override.dropFirst(2)), isDirectory: true)
+            }
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Bonk", isDirectory: true)
+    }
+
+    /// Adds an Entry at the current time to today's day file.
+    ///
+    /// - Parameter project: a Project name or Alias from `projects.md`, or Admin,
+    ///   matched case-insensitively. The Entry records the Project's listed name.
+    /// - Throws: `BonkError.unknownProject` if no Project answers to `project`.
+    @discardableResult
+    public func addEntry(_ text: String, project: String? = nil) throws -> Entry {
+        let project = try project ?? lastUsedProject()
+        guard let resolved = try projects().project(named: project) else {
+            throw BonkError.unknownProject(project)
+        }
+        let now = clock()
+        let entry = Entry(time: TimeOfDay(now, in: calendar), project: resolved.name, text: text)
+        try file(Day(now, in: calendar).fileName).append(entry.line)
+        return entry
+    }
+
+    /// Today's Log, read fresh from its day file.
+    public func today() throws -> DayLog {
+        try log(for: Day(clock(), in: calendar))
+    }
+
+    /// The Project list, read fresh from `projects.md`. Admin is always included.
+    public func projects() throws -> ProjectList {
+        ProjectsFile.parse(try file(ProjectsFile.name).lines())
+    }
+
+    /// The Project of the most recent Entry, today or on an earlier day; Admin if there are none.
+    public func lastUsedProject() throws -> String {
+        let today = Day(clock(), in: calendar)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+        let days = names.compactMap(Day.init(fileName:)).filter { $0 <= today }.sorted(by: >)
+        for day in days {
+            if let last = try log(for: day).entries.last { return last.project }
+        }
+        return Project.adminName
+    }
+
+    private func log(for day: Day) throws -> DayLog {
+        DayFile.parse(try file(day.fileName).lines(), fileName: day.fileName)
+    }
+
+    private func file(_ name: String) -> LineFile {
+        LineFile(url: url.appendingPathComponent(name))
     }
 }
