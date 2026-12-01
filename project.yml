@@ -35,6 +35,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mattcairns.bonk
         GENERATE_INFOPLIST_FILE: YES
+        # App/AppIcon.icon: Icon Composer file built from the
+        # brain.filled.head.profile SF Symbol.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   bonk-cli:
     type: tool
     platform: macOS
