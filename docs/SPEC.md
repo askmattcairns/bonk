@@ -158,6 +158,7 @@ See [ADR 0001](adr/0001-plain-markdown-storage.md).
 | `bonk "text" [-p Project]` | Adds an Entry now. Project defaults to the last used. |
 | `bonk later "text" [-p Project]` | Adds a Thought to the Inbox. |
 | `bonk today` | Prints today's Log with rough time per Project. |
+| `bonk review [YYYY-MM-DD]` | Prints a day's Review (default today). |
 | `bonk inbox` | Lists Kept Thoughts. |
 
 The CLI reads the data folder from the app's preferences (domain `com.mattcairns.bonk`, see ADR 0002), or from `BONK_DIR` if set.

@@ -74,17 +74,22 @@ public struct DataFolder: Sendable {
     ///   matched case-insensitively. The Entry records the Project's listed name.
     ///   - logAway: the user chose to log the Away since the previous Entry as part
     ///     of this one: those Away lines are removed, so the Entry covers that time.
+    ///   - closesDay: the Entry closes the day (the Last Bonk, or "Close day"):
+    ///     it is written with the `(end)` suffix.
     /// - Throws: `BonkError.unknownProject` if no Project answers to `project`;
     ///   `BonkError.archivedProject` if it is archived.
     @discardableResult
-    public func addEntry(_ text: String, project: String? = nil, logAway: Bool = false) throws -> Entry {
+    public func addEntry(
+        _ text: String, project: String? = nil, logAway: Bool = false, closesDay: Bool = false
+    ) throws -> Entry {
         let project = try project ?? lastUsedProject()
         guard let resolved = try projects().project(named: project) else {
             throw BonkError.unknownProject(project)
         }
         guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
         let now = clock()
-        let entry = Entry(time: TimeOfDay(now, in: calendar), project: resolved.name, text: text)
+        let entry = Entry(
+            time: TimeOfDay(now, in: calendar), project: resolved.name, text: text, closesDay: closesDay)
         let day = file(Day(now, in: calendar).fileName)
         if logAway {
             let since = try coverageStart(of: today())
@@ -102,9 +107,22 @@ public struct DataFolder: Sendable {
     /// Today's day file, for "Edit day". Created empty if it doesn't exist yet,
     /// so an editor can open it; an existing file is left untouched.
     public func todayFile() throws -> URL {
-        let file = file(Day(clock(), in: calendar).fileName)
+        try dayFile(Day(clock(), in: calendar))
+    }
+
+    /// A day's file, for "Edit day" in the Review. Created empty if it doesn't
+    /// exist yet, so an editor can open it; an existing file is left untouched.
+    public func dayFile(_ day: Day) throws -> URL {
+        let file = file(day.fileName)
         try file.create()
         return file.url
+    }
+
+    /// The days up to today that have a day file, most recent first.
+    public func loggedDays() throws -> [Day] {
+        let today = Day(clock(), in: calendar)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+        return names.compactMap(Day.init(fileName:)).filter { $0 <= today }.sorted(by: >)
     }
 
     /// The Project list, read fresh from `projects.md`. Admin is always included.
@@ -116,10 +134,7 @@ public struct DataFolder: Sendable {
     /// day, skipping Entries whose Project is archived or unknown; Admin if there are none.
     public func lastUsedProject() throws -> String {
         let list = try projects()
-        let today = Day(clock(), in: calendar)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
-        let days = names.compactMap(Day.init(fileName:)).filter { $0 <= today }.sorted(by: >)
-        for day in days {
+        for day in try loggedDays() {
             for entry in try log(for: day).entries.reversed() {
                 if let project = list.project(named: entry.project), !project.isArchived {
                     return project.name
@@ -129,7 +144,7 @@ public struct DataFolder: Sendable {
         return Project.adminName
     }
 
-    private func log(for day: Day) throws -> DayLog {
+    func log(for day: Day) throws -> DayLog {
         DayFile.parse(try file(day.fileName).lines(), fileName: day.fileName)
     }
 

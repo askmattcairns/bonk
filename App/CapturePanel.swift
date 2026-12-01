@@ -40,18 +40,25 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
     private var panel: CapturePanel?
     private var keyMonitor: Any?
     private var model: CaptureModel?
+    /// Called after an Entry closes the day, to offer the Review.
+    var onDayClosed: () -> Void = {}
 
     init(folder: @escaping () -> DataFolder) {
         self.folder = folder
     }
 
     /// Shows a fresh panel on the screen under the mouse, with the text field focused.
-    func show() {
+    /// - Parameter closingDay: the Entry closes the day by default (the Last Bonk, "Close day…").
+    func show(closingDay: Bool = false) {
         if let panel, panel.isVisible {
+            if closingDay { model?.closesDay = true }
             panel.makeKeyAndOrderFront(nil)
             return
         }
-        let model = CaptureModel(folder: folder(), dismiss: { [weak self] in self?.close() })
+        let model = CaptureModel(folder: folder(), closesDay: closingDay, dismiss: { [weak self] closedDay in
+            self?.close()
+            if closedDay { self?.onDayClosed() }
+        })
         self.model = model
         let panel = self.panel ?? makePanel()
         self.panel = panel

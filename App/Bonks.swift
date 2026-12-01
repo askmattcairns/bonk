@@ -84,7 +84,7 @@ final class Bonks {
         guard isDue != self.isDue else { return }
         self.isDue = isDue
         if isDue {
-            notifications.post()
+            notifications.post(isLastBonk: (try? folder().isLastBonkDue()) ?? false)
         } else {
             notifications.withdraw()
         }
@@ -116,10 +116,10 @@ final class BonkNotifications: NSObject, UNUserNotificationCenterDelegate, @unch
         center.requestAuthorization(options: [.alert]) { _, _ in }
     }
 
-    func post() {
+    func post(isLastBonk: Bool) {
         let content = UNMutableNotificationContent()
-        content.title = "Bonk"
-        content.body = "What have you been working on?"
+        content.title = isLastBonk ? "Last Bonk" : "Bonk"
+        content.body = isLastBonk ? "What were you on? Answering closes the day." : "What have you been working on?"
         content.categoryIdentifier = Self.category
         let request = UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)

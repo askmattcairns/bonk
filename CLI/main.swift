@@ -6,6 +6,7 @@ let usage = """
            bonk later "text" [-p Project]
                                       add a Thought to the Inbox (Project optional)
            bonk today                 print today's Log
+           bonk review [YYYY-MM-DD]   print a day's Review (default today)
            bonk inbox                 list Kept Thoughts
            bonk --version
 
@@ -63,6 +64,29 @@ do {
             for time in times {
                 print("\(time.project.padding(toLength: width, withPad: " ", startingAt: 0))  \(time.rounded)")
             }
+        }
+    case "review" where arguments.count <= 2:
+        let day: Day
+        if arguments.count == 2 {
+            guard let parsed = Day(arguments[1]) else { fail("bonk: not a date (YYYY-MM-DD): \(arguments[1])", code: 64) }
+            day = parsed
+        } else {
+            day = Day(Date(), in: folder.calendar)
+        }
+        let review = try folder.review(of: day)
+        warn(review.unparsedLines, in: "\(day).md")
+        print("Review of \(day)\(review.isClosed ? "" : " (day still open)")")
+        for group in review.projects {
+            print("\n\(group.project)  \(group.time.rounded)")
+            for entry in group.entries {
+                print("  \(entry.time) \(entry.text)\(entry.closesDay ? " (end)" : "")")
+            }
+        }
+        if review.projects.isEmpty { print("\nNo Entries.") }
+        let total = { (minutes: Int) in ProjectTime(project: "", minutes: minutes).rounded }
+        print("\nTracked \(total(review.trackedMinutes)) · Away \(total(review.awayMinutes)) · Gap \(total(review.gapMinutes))")
+        for name in review.unknownProjects {
+            print("Unknown Project: \(name) (add it to projects.md)")
         }
     case "later":
         let (text, project) = textAndProject(arguments.dropFirst())

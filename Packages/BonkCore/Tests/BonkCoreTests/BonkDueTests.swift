@@ -37,21 +37,14 @@ struct BonkDueTests {
         #expect(try fixture.folder.nextBonk() == date("2026-12-01 17:30", fixture))
     }
 
-    @Test("moves to the next working day when it would fall after work hours", arguments: [
-        ("2026-12-01 16:40", "- 16:31 [Bonk] menu\n", "2026-12-02 10:00"),  // Tuesday → Wednesday
-        ("2026-12-04 16:40", "- 16:31 [Bonk] menu\n", "2026-12-07 10:00"),  // Friday → Monday
+    @Test("moves to the next working day once the day is closed", arguments: [
+        ("2026-12-01 16:40", "- 16:31 [Bonk] menu (end)\n", "2026-12-02 10:00"),  // Tuesday → Wednesday
+        ("2026-12-04 16:40", "- 16:31 [Bonk] menu (end)\n", "2026-12-07 10:00"),  // Friday → Monday
     ])
     func afterWorkHours(now: String, log: String, due: String) throws {
         let fixture = Fixture(now: now)
         fixture.write(String(now.prefix(10)) + ".md", log)
         #expect(try fixture.folder.nextBonk() == date(due, fixture))
-    }
-
-    @Test("isn't today once work hours are over, even if a Bonk went unanswered")
-    func unansweredAfterHours() throws {
-        let fixture = Fixture(now: "2026-12-01 17:31")
-        fixture.write("2026-12-01.md", "- 10:00 [Bonk] hotkey\n")
-        #expect(try fixture.folder.nextBonk() == date("2026-12-02 10:00", fixture))
     }
 
     @Test("is still due while it goes unanswered during work hours")
@@ -89,6 +82,8 @@ struct BonkDueTests {
             url: fixture.url, clock: { [fixture] in fixture.now }, calendar: fixture.calendar, settings: settings)
         #expect(try folder.nextBonk() == date("2026-12-05 10:15", fixture))
         fixture.set("2026-12-05 12:01")
+        #expect(try folder.nextBonk() == date("2026-12-05 12:00", fixture))  // the Last Bonk
+        try folder.addEntry("wrap up", project: "Admin", closesDay: true)
         #expect(try folder.nextBonk() == date("2026-12-12 08:30", fixture))
     }
 }
@@ -119,10 +114,10 @@ struct SnoozeTests {
         #expect(try fixture.folder.nextBonk(snoozedUntil: date("2026-12-01 11:20")) == date("2026-12-01 12:05"))
     }
 
-    @Test("that runs past work hours moves the Bonk to the next working day")
+    @Test("that runs past work hours postpones the Last Bonk")
     func pastWorkHours() throws {
         fixture.set("2026-12-01 17:00")
-        #expect(try fixture.folder.nextBonk(snoozedUntil: date("2026-12-01 18:00")) == date("2026-12-02 10:00"))
+        #expect(try fixture.folder.nextBonk(snoozedUntil: date("2026-12-01 18:00")) == date("2026-12-01 18:00"))
     }
 
     @Test("that has ended no longer postpones")

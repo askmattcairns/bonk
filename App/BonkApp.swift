@@ -11,6 +11,9 @@ struct BonkApp: App {
             Button("New Entry…") { delegate.capture.show() }
                 .keyboardShortcut(delegate.preferences.settings.hotKey.shortcut)
             Button("Edit day") { delegate.editDay() }
+            Button("Close day…") { delegate.capture.show(closingDay: true) }
+            Button("Review Today") { delegate.review(delegate.today) }
+            ReviewDaysMenu(days: delegate.pastDays) { delegate.review($0) }
             SnoozeMenu(bonks: delegate.bonks)
             UnknownProjectsMenu(unknown: delegate.unknownProjects)
             Divider()
@@ -36,9 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Lock, sleep and idle, for Away.
     let activity = MacActivity()
     private(set) lazy var capture = CapturePanelController { [unowned self] in folder }
-    private(set) lazy var bonks = Bonks(folder: { [unowned self] in folder }) { [capture] in
-        capture.show()
+    private(set) lazy var bonks = Bonks(folder: { [unowned self] in folder }) { [unowned self] in
+        // A Bonk due after work hours on a day still open is the Last Bonk: answering it closes the day.
+        capture.show(closingDay: (try? folder.isLastBonkDue()) ?? false)
     }
+    private(set) lazy var reviewWindow = ReviewWindowController { [unowned self] in folder }
     private(set) lazy var unknownProjects = UnknownProjects { [preferences] in preferences.folder }
     private(set) lazy var settingsWindow = SettingsWindowController(preferences: preferences)
     private var hotKey: HotKey?
@@ -60,6 +65,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.bonks.refresh()
             }
         }
+        // The Review is offered as soon as the day is closed.
+        capture.onDayClosed = { [weak self] in
+            guard let self else { return }
+            self.review(self.today)
+        }
         bonks.start()
         unknownProjects.start()
         bonkStatusItem = BonkStatusItem(bonks: bonks)
@@ -77,6 +87,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey = nil // unregister the old one first: they share an ID
         let combo = preferences.settings.hotKey
         hotKey = HotKey(keyCode: combo.keyCode, modifiers: combo.modifiers) { [capture] in capture.show() }
+    }
+
+    var today: Day { Day(Date(), in: folder.calendar) }
+
+    /// Days before today with a Log, most recent first, for the Review menu.
+    var pastDays: [Day] {
+        let today = today
+        return Array(((try? folder.loggedDays()) ?? []).filter { $0 < today }.prefix(14))
+    }
+
+    func review(_ day: Day) {
+        reviewWindow.show(day)
     }
 
     /// Opens today's day file in the default markdown editor.

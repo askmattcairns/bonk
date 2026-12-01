@@ -19,13 +19,21 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
         day = parts.day!
     }
 
-    /// Reads a day file name such as `2026-12-01.md`; nil for any other file.
-    init?(fileName: String) {
-        guard let match = fileName.wholeMatch(of: /(\d{4})-(\d\d)-(\d\d)\.md/),
-              let year = Int(match.1), let month = Int(match.2), let day = Int(match.3) else { return nil }
+    /// Reads a date written `YYYY-MM-DD`; nil if it isn't one or isn't a real date.
+    public init?(_ text: String) {
+        guard let match = text.wholeMatch(of: /(\d{4})-(\d\d)-(\d\d)/),
+              let year = Int(match.1), let month = Int(match.2), let day = Int(match.3),
+              DateComponents(calendar: Calendar(identifier: .gregorian), year: year, month: month, day: day)
+                .isValidDate else { return nil }
         self.year = year
         self.month = month
         self.day = day
+    }
+
+    /// Reads a day file name such as `2026-12-01.md`; nil for any other file.
+    init?(fileName: String) {
+        guard fileName.hasSuffix(".md") else { return nil }
+        self.init(String(fileName.dropLast(3)))
     }
 
     var fileName: String {
@@ -122,6 +130,9 @@ public struct DayLog: Sendable {
     /// The day's Away periods in time order.
     public let away: [AwayPeriod]
     public let unparsedLines: [UnparsedLine]
+
+    /// Whether an Entry closed the day (its `(end)` suffix). Entries may follow it.
+    public var isClosed: Bool { entries.contains(where: \.closesDay) }
 }
 
 /// Reading the day file format: Entry lines, Away lines, blank lines, and anything else.

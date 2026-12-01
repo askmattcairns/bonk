@@ -29,13 +29,17 @@ final class CaptureModel {
     let sinceLastEntry: SinceLastEntry?
     /// Log the Away since the last Entry as part of this Entry, instead of leaving it Away.
     var logAway = false
+    /// The Entry closes the day (`(end)`): on for the Last Bonk and "Close day…".
+    var closesDay: Bool
 
     private let folder: DataFolder
     private var projectList: ProjectList?
-    private let dismiss: () -> Void
+    private let dismiss: (_ closedDay: Bool) -> Void
 
-    init(folder: DataFolder, dismiss: @escaping () -> Void) {
+    /// - Parameter dismiss: closes the panel; `closedDay` is true if an Entry just closed the day.
+    init(folder: DataFolder, closesDay: Bool = false, dismiss: @escaping (_ closedDay: Bool) -> Void) {
         self.folder = folder
+        self.closesDay = closesDay
         self.dismiss = dismiss
         var error: String?
         do {
@@ -121,10 +125,10 @@ final class CaptureModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch mode {
-            case .entry: try folder.addEntry(text, project: project, logAway: logAway)
+            case .entry: try folder.addEntry(text, project: project, logAway: logAway, closesDay: closesDay)
             case .thought: try folder.addThought(text, project: thoughtProject)
             }
-            dismiss()
+            dismiss(mode == .entry && closesDay)
         } catch {
             self.error = error.localizedDescription
         }
@@ -141,6 +145,13 @@ struct CaptureView: View {
         VStack(alignment: .leading, spacing: 10) {
             if model.mode == .entry, let since = model.sinceLastEntry {
                 SinceLastEntryHeader(since: since, logAway: $model.logAway)
+            }
+            if model.mode == .entry {
+                Toggle("Close the day with this Entry", isOn: $model.closesDay)
+                    .toggleStyle(.checkbox)
+                    .font(.caption)
+                    .keyboardShortcut("e", modifiers: .command)
+                    .help("⌘E")
             }
             HStack(spacing: 10) {
                 modeBadge
@@ -163,7 +174,9 @@ struct CaptureView: View {
                      ? "Return to add this Project · Esc to cancel"
                      : "Type to filter · ↑↓ to move · Return to choose · Esc to cancel"
                      : model.mode == .entry
-                     ? "Return to record · Tab for a Thought · ⇧Tab to change Project · Esc to cancel"
+                     ? model.closesDay
+                     ? "Return to record and close the day · ⌘E to keep it open · ⇧Tab to change Project · Esc to cancel"
+                     : "Return to record · Tab for a Thought · ⇧Tab to change Project · Esc to cancel"
                      : "Return to save for later · Tab for an Entry · ⇧Tab to set a Project · Esc to cancel")
                     .font(.caption).foregroundStyle(.secondary)
             }

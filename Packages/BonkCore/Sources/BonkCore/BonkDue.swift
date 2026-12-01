@@ -2,12 +2,17 @@ import Foundation
 
 extension DataFolder {
     /// When the next Bonk is due. A date at or before now means a Bonk is due now
-    /// (it stays due until an Entry is made, or work hours end).
+    /// (it stays due until an Entry is made).
     ///
     /// The Bonk clock starts at the later of today's last Entry and the work-hours
     /// start, and the Bonk is due one Bonk interval later. Bonks only fall within
-    /// work hours on working days: one that would fall after today's work hours
-    /// (or on a day off) moves to an interval after the next working day's start.
+    /// work hours on working days: on a day off, or once today's day is closed,
+    /// the next Bonk is an interval after the next working day's start.
+    ///
+    /// The **Last Bonk**: on a working day whose day isn't closed, a Bonk that would
+    /// fall after work hours falls at their end instead, and it stays due until an
+    /// Entry closes the day or the day ends at midnight. Once the day is closed
+    /// (by an `(end)` Entry), the next Bonk is the next working day's.
     ///
     /// - Parameter snoozedUntil: when the current Snooze ends, if one is running.
     ///   A Snooze postpones the Bonk to its end but never brings it forward; one
@@ -17,19 +22,38 @@ extension DataFolder {
     public func nextBonk(snoozedUntil: Date? = nil) throws -> Date? {
         let now = clock()
         let hours = settings.workHours
-        if isWorkingDay(now), let end = date(of: hours.end, on: now), now <= end {
+        let snooze = snoozedUntil.flatMap { $0 > now ? $0 : nil }
+        if isWorkingDay(now), let end = date(of: hours.end, on: now) {
             let log = try today()
-            let clockStart = max(hours.start, log.entries.last?.time ?? hours.start)
-            let away = log.away + [ongoingAway()].compactMap { $0 }
-            if var due = date(of: clockStart, on: now)?.addingTimeInterval(settings.bonkInterval) {
-                due = due.addingTimeInterval(TimeInterval(awayMinutes(after: clockStart, before: due, in: away) * 60))
-                if let snoozedUntil, snoozedUntil > now { due = max(due, snoozedUntil) }
-                if due <= end { return due }
+            if !log.isClosed {
+                if now <= end {
+                    let clockStart = max(hours.start, log.entries.last?.time ?? hours.start)
+                    let away = log.away + [ongoingAway()].compactMap { $0 }
+                    if var due = date(of: clockStart, on: now)?.addingTimeInterval(settings.bonkInterval) {
+                        due = due.addingTimeInterval(
+                            TimeInterval(awayMinutes(after: clockStart, before: due, in: away) * 60))
+                        if let snooze { due = max(due, snooze) }
+                        if due <= end { return due }
+                    }
+                }
+                // The Last Bonk, unless a Snooze runs past midnight.
+                let lastBonk = max(end, snooze ?? end)
+                if Day(lastBonk, in: calendar) == Day(now, in: calendar) { return lastBonk }
             }
         }
         return nextWorkingDay(after: now)
             .flatMap { date(of: hours.start, on: $0) }?
             .addingTimeInterval(settings.bonkInterval)
+    }
+
+    /// Whether a Bonk due now is the Last Bonk: today is a working day, its work
+    /// hours are over and the day isn't closed. Answering it should close the day.
+    public func isLastBonkDue() throws -> Bool {
+        let now = clock()
+        guard isWorkingDay(now), let end = date(of: settings.workHours.end, on: now), now >= end else {
+            return false
+        }
+        return try !today().isClosed
     }
 
     /// Away time that holds back a Bonk due at `due` on a clock started at `clockStart`:
