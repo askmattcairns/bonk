@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var capture = CapturePanelController { [unowned self] in folder }
     private(set) lazy var bonks = Bonks(folder: { [unowned self] in folder }) { [unowned self] in
         // A Bonk due after work hours on a day still open is the Last Bonk: answering it closes the day.
-        capture.show(closingDay: (try? folder.isLastBonkDue()) ?? false)
+        capture.show(closingDay: (try? folder.isLastBonkDue()) ?? false, bonk: true)
     }
     private(set) lazy var reviewWindow = ReviewWindowController { [unowned self] in folder }
     private(set) lazy var unknownProjects = UnknownProjects { [preferences] in preferences.folder }

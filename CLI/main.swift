@@ -8,6 +8,8 @@ let usage = """
            bonk today                 print today's Log
            bonk review [YYYY-MM-DD]   print a day's Review (default today)
            bonk inbox                 list Kept Thoughts
+           bonk resume                print where you were: last Entries and Kept Thoughts
+           bonk standup               print the previous working day's Standup (markdown)
            bonk --version
 
     """
@@ -92,6 +94,19 @@ do {
         for name in review.unknownProjects {
             print("Unknown Project: \(name) (add it to projects.md)")
         }
+    case "resume" where arguments.count == 1:
+        let resume = try folder.resume()
+        if let last = resume.lastEntry {
+            print("Last: \(last.day) \(last.entry)")
+        } else {
+            print("No Entries yet.")
+        }
+        for project in resume.projects {
+            print("\n\(project.project): \(project.lastEntry.day) \(project.lastEntry.entry)")
+            for thought in project.thoughts { print("  - [ ] \(thought.text)") }
+        }
+    case "standup" where arguments.count == 1:
+        print(try folder.standup().text, terminator: "")
     case "later":
         let (text, project) = textAndProject(arguments.dropFirst())
         if project != nil { warn(try folder.projects().unparsedLines, in: "projects.md") }
