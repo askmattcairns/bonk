@@ -98,10 +98,6 @@ extension DataFolder {
         return Standup(day: day, text: text)
     }
 
-    private func date(of day: Day) -> Date? {
-        calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day))
-    }
-
     private func previousDay(before day: Day) -> Day {
         date(of: day).flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }.map { Day($0, in: calendar) } ?? day
     }

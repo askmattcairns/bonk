@@ -35,8 +35,9 @@ public struct AwayPeriod: Hashable, Sendable, CustomStringConvertible {
 
 /// What the next Entry looks back over, for the Bonk panel: "since 11:00 you were…".
 public struct SinceLastEntry: Hashable, Sendable {
-    /// Where the next Entry's coverage starts: today's last Entry, or the
-    /// work-hours start before the first Entry of the day.
+    /// Where the next Entry's coverage starts: today's last Entry, or where the
+    /// first Entry of the day starts (see `DataFolder.timeByProject()`). On a day
+    /// off with no known first activity the first Entry covers nothing, so it is now.
     public let since: TimeOfDay
     /// The Away periods since then. The Entry leaves them out unless the user logs them.
     public let away: [AwayPeriod]
@@ -54,18 +55,26 @@ extension DataFolder {
     /// The Away periods and Gap since today's last Entry, up to now.
     public func sinceLastEntry() throws -> SinceLastEntry {
         let log = try today()
-        let since = coverageStart(of: log)
-        let away = log.away.filter { $0.end > since }
         let now = TimeOfDay(clock(), in: calendar)
+        let since = coverageStart(of: log) ?? now
+        let away = log.away.filter { $0.end > since }
         return SinceLastEntry(
             since: since, away: away,
             gapMinutes: activeMinutes(from: since.minutes, to: now.minutes, away: away))
     }
 
-    /// Where the next Entry's coverage starts: today's last Entry, or the
-    /// work-hours start if there's none yet.
-    func coverageStart(of log: DayLog) -> TimeOfDay {
-        log.entries.last?.time ?? settings.workHours.start
+    /// Where the next Entry's coverage starts: the log's last Entry, or where its
+    /// first Entry starts if there's none yet; nil if the next Entry covers nothing.
+    func coverageStart(of log: DayLog) -> TimeOfDay? {
+        log.entries.last?.time ?? firstEntryStart(in: log)
+    }
+
+    /// Where the first Entry of the log's day starts covering. On a working day:
+    /// the work-hours start or the first activity, whichever is later. On a day
+    /// off: the first activity; nil if that isn't known, so the first Entry covers nothing.
+    func firstEntryStart(in log: DayLog) -> TimeOfDay? {
+        guard isWorkingDay(log.day) else { return log.firstActivity }
+        return max(settings.workHours.start, log.firstActivity ?? settings.workHours.start)
     }
 
     /// Records an inactive stretch as Away in the day file of the day it ended,

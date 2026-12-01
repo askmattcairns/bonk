@@ -51,7 +51,8 @@ A personal macOS tool for accounting for a working day across several projects a
 ### Entries and time
 
 - An Entry looks back: it covers the time from the previous Entry (or the end of the last Away period, if later) up to the Entry's own time.
-- The first Entry of a day covers time from the start of work hours, or from the first time the Mac was active that day, whichever is later.
+- The first Entry of a day covers time from the start of work hours, or from the first time the Mac was active that day, whichever is later. The first activity is read from the day file: an overnight Away period is recorded from 00:00 in the day it ended, so its end is when the Mac was first used.
+- On a day off (outside the work-hours weekdays) the first Entry covers from the first activity. If that isn't known (no Away from 00:00, e.g. only the CLI was used), the first Entry covers nothing; later Entries count as usual.
 - Rough time per Project = the sum of what its Entries cover, rounded to the nearest 15 minutes for display.
 - **Away**: the Mac locked or idle for more than 15 minutes. The app records each Away period in the day file. Away time is excluded from Entries unless the user chooses to log it in the next Entry.
 - **Gap**: work-hours time covered by neither an Entry nor Away. In practice it's the time before a Bonk is answered; the next Entry covers it by default.

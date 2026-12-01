@@ -48,11 +48,11 @@ public struct ProjectHints: Hashable, Sendable {
 }
 
 extension DataFolder {
-    /// Hints for the time the next Entry covers: since today's last Entry (or the
-    /// work-hours start) up to now. Empty without a git history.
+    /// Hints for the time the next Entry covers (see `sinceLastEntry()`), up to now.
+    /// Empty without a git history.
     public func hintsSinceLastEntry() throws -> [ProjectHints] {
         let now = clock()
-        let since = coverageStart(of: try today())
+        guard let since = coverageStart(of: try today()) else { return [] }
         let start = calendar.date(byAdding: .minute, value: since.minutes, to: calendar.startOfDay(for: now)) ?? now
         return try hints(during: DateInterval(start: min(start, now), end: now))
     }

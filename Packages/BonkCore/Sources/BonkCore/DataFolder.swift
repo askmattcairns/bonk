@@ -97,7 +97,7 @@ public struct DataFolder: Sendable {
             time: TimeOfDay(now, in: calendar), project: resolved.name, text: text, closesDay: closesDay)
         let day = file(Day(now, in: calendar).fileName)
         if logAway {
-            let since = try coverageStart(of: today())
+            let since = try coverageStart(of: today()) ?? TimeOfDay(now, in: calendar)
             try day.removeLines { DayFile.awayPeriod(from: $0).map { $0.end > since } ?? false }
         }
         try day.append(entry.line)
@@ -150,7 +150,18 @@ public struct DataFolder: Sendable {
     }
 
     func log(for day: Day) throws -> DayLog {
-        DayFile.parse(try file(day.fileName).lines(), fileName: day.fileName)
+        DayFile.parse(try file(day.fileName).lines(), day: day)
+    }
+
+    /// Midnight at the start of `day`.
+    func date(of day: Day) -> Date? {
+        calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day))
+    }
+
+    /// Whether `day` falls on one of the work-hours weekdays.
+    func isWorkingDay(_ day: Day) -> Bool {
+        guard let date = date(of: day) else { return false }
+        return settings.workHours.weekdays.contains(calendar.component(.weekday, from: date))
     }
 
     func file(_ name: String) -> LineFile {

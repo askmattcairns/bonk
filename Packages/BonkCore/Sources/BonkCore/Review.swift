@@ -64,7 +64,7 @@ extension DataFolder {
 
     /// Hints for the whole of `day`, up to now.
     private func hints(on day: Day) throws -> [ProjectHints] {
-        guard let start = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)),
+        guard let start = date(of: day),
               let next = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
         let end = min(next, clock())
         guard end > start else { return [] }
@@ -75,8 +75,7 @@ extension DataFolder {
     /// cover up to the last one; the Gap runs to the end of work hours, or earlier
     /// to when the day was closed or to now, for today. None on a day off.
     private func gapMinutes(on day: Day, in log: DayLog, away: Set<Int>) -> Int {
-        guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)),
-              settings.workHours.weekdays.contains(calendar.component(.weekday, from: date)) else { return 0 }
+        guard isWorkingDay(day) else { return 0 }
         let hours = settings.workHours
         var end = hours.end.minutes
         if let closing = log.entries.first(where: \.closesDay) { end = min(end, closing.time.minutes) }

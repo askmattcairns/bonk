@@ -32,23 +32,20 @@ extension DataFolder {
     /// Rough time per Project for today, most time first, keyed by the Project's listed name.
     ///
     /// Each Entry covers the time from the previous Entry up to its own time,
-    /// less any Away in between (Away the user logged is no longer in the day file).
-    /// The first Entry covers from the work-hours start or the first activity,
-    /// whichever is later; a first Entry made before then covers nothing.
-    /// Entries outside work hours count like any other.
-    ///
-    /// - Parameter firstActivity: when the Mac was first active today, if known.
-    ///   This is the seam for the Away/activity provider; nil means unknown, and
-    ///   the first Entry covers from the work-hours start.
-    public func timeByProject(firstActivity: TimeOfDay? = nil) throws -> [ProjectTime] {
-        try projectGroups(in: today(), firstActivity: firstActivity).map(\.time)
+    /// less any Away in between that wasn't logged.
+    /// The first Entry covers from the work-hours start or the first activity
+    /// (`DayLog.firstActivity`), whichever is later; a first Entry made before then
+    /// covers nothing. Entries outside work hours count like any other. On a day
+    /// off the first Entry covers from the first activity, or nothing if that isn't known.
+    public func timeByProject() throws -> [ProjectTime] {
+        try projectGroups(in: today()).map(\.time)
     }
 
     /// `log`'s Entries grouped by Project (Aliases and other casings count as their
     /// Project; unknown names stay as written), with what each group's Entries
     /// cover. Most time first; ties keep the order of first use.
-    func projectGroups(in log: DayLog, firstActivity: TimeOfDay? = nil) throws -> [ProjectGroup] {
-        var start = max(settings.workHours.start, firstActivity ?? settings.workHours.start).minutes
+    func projectGroups(in log: DayLog) throws -> [ProjectGroup] {
+        var start = (firstEntryStart(in: log) ?? log.entries.first?.time)?.minutes ?? 0
         var totals: [String: Int] = [:]
         var entries: [String: [Entry]] = [:]
         var order: [String] = []

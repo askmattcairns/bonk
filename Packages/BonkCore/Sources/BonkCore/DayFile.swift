@@ -123,8 +123,7 @@ public struct UnparsedLine: Hashable, Sendable {
 
 /// One day's Log as read from its day file.
 public struct DayLog: Sendable {
-    /// The day file's name in the data folder, e.g. `2026-12-01.md`.
-    public let fileName: String
+    public let day: Day
     /// The day's Entries in time order.
     public let entries: [Entry]
     /// The day's Away periods in time order.
@@ -133,6 +132,15 @@ public struct DayLog: Sendable {
 
     /// Whether an Entry closed the day (its `(end)` suffix). Entries may follow it.
     public var isClosed: Bool { entries.contains(where: \.closesDay) }
+
+    /// The day file's name in the data folder, e.g. `2026-12-01.md`.
+    public var fileName: String { day.fileName }
+
+    /// When the Mac was first active that day, if known: the end of the Away
+    /// recorded from midnight (an inactive stretch overnight ends in this day file).
+    public var firstActivity: TimeOfDay? {
+        away.filter { $0.start == TimeOfDay(hour: 0, minute: 0) }.map(\.end).max()
+    }
 }
 
 /// Reading the day file format: Entry lines, Away lines, blank lines, and anything else.
@@ -142,7 +150,7 @@ enum DayFile {
     nonisolated(unsafe) private static let awayLine =
         /^- (\d\d):(\d\d)[–-](\d\d):(\d\d) away$/
 
-    static func parse(_ lines: [String], fileName: String) -> DayLog {
+    static func parse(_ lines: [String], day: Day) -> DayLog {
         var entries: [Entry] = []
         var away: [AwayPeriod] = []
         var unparsed: [UnparsedLine] = []
@@ -161,7 +169,7 @@ enum DayFile {
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
             .map(\.element)
         return DayLog(
-            fileName: fileName, entries: sorted,
+            day: day, entries: sorted,
             away: away.sorted { ($0.start, $0.end) < ($1.start, $1.end) }, unparsedLines: unparsed)
     }
 

@@ -65,15 +65,28 @@ struct FirstEntryTests {
         fixture.write("2026-12-01.md", "- 11:00 [Bonk] hotkey\n- 12:00 [Admin] email\n")
     }
 
-    @Test("starts at the first activity when that is after the work-hours start")
+    @Test("starts at the first activity, the end of an overnight Away, when that is after the work-hours start")
     func laterFirstActivity() throws {
-        let times = try fixture.folder.timeByProject(firstActivity: TimeOfDay(hour: 10, minute: 15))
+        fixture.write("2026-12-01.md", "- 00:00–10:15 away\n- 11:00 [Bonk] hotkey\n- 12:00 [Admin] email\n")
+        let times = try fixture.folder.timeByProject()
         #expect(times == [ProjectTime(project: "Admin", minutes: 60), ProjectTime(project: "Bonk", minutes: 45)])
+        #expect(try fixture.folder.review(of: Day(year: 2026, month: 12, day: 1)).projects.map(\.time) == times)
+    }
+
+    @Test("the Bonk panel looks back to the first activity before the first Entry")
+    func sinceFirstActivity() throws {
+        fixture.write("2026-12-01.md", "- 00:00–10:15 away\n")
+        fixture.set("2026-12-01 10:45")
+        let since = try fixture.folder.sinceLastEntry()
+        #expect(since.since == TimeOfDay(hour: 10, minute: 15))
+        #expect(since.away.isEmpty)
+        #expect(since.gapMinutes == 30)
     }
 
     @Test("starts at the work-hours start when the first activity is earlier")
     func earlierFirstActivity() throws {
-        let times = try fixture.folder.timeByProject(firstActivity: TimeOfDay(hour: 7, minute: 40))
+        fixture.write("2026-12-01.md", "- 00:00–07:40 away\n- 11:00 [Bonk] hotkey\n- 12:00 [Admin] email\n")
+        let times = try fixture.folder.timeByProject()
         #expect(times.first { $0.project == "Bonk" }?.minutes == 120)
     }
 
@@ -84,5 +97,36 @@ struct FirstEntryTests {
         let folder = DataFolder(
             url: fixture.url, clock: { [fixture] in fixture.now }, calendar: fixture.calendar, settings: settings)
         #expect(try folder.timeByProject().first { $0.project == "Bonk" }?.minutes == 150)
+    }
+}
+
+/// 2026-12-05 is a Saturday, outside the default work days.
+@Suite("Time per Project: a day off")
+struct DayOffTests {
+    let fixture = Fixture(now: "2026-12-05 16:00")
+
+    @Test("the first Entry starts at the first activity, even before the work-hours start")
+    func firstActivity() throws {
+        fixture.write("2026-12-05.md", "- 00:00–07:30 away\n- 08:30 [Bonk] weekend hack\n- 09:15 [Admin] email\n")
+        #expect(try fixture.folder.timeByProject() == [
+            ProjectTime(project: "Bonk", minutes: 60), ProjectTime(project: "Admin", minutes: 45),
+        ])
+    }
+
+    @Test("with no known first activity, the first Entry covers nothing")
+    func unknownFirstActivity() throws {
+        fixture.write("2026-12-05.md", "- 14:00 [Bonk] weekend hack\n- 15:00 [Admin] email\n")
+        #expect(try fixture.folder.timeByProject() == [
+            ProjectTime(project: "Admin", minutes: 60), ProjectTime(project: "Bonk", minutes: 0),
+        ])
+        let since = try fixture.folder.sinceLastEntry()
+        #expect(since.since == TimeOfDay(hour: 15, minute: 0))
+    }
+
+    @Test("with no known first activity and no Entry yet, the Bonk panel has no Gap")
+    func noGapBeforeFirstEntry() throws {
+        let since = try fixture.folder.sinceLastEntry()
+        #expect(since.since == TimeOfDay(hour: 16, minute: 0))
+        #expect(since.gapMinutes == 0)
     }
 }
