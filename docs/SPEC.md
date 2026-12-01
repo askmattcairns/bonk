@@ -79,6 +79,8 @@ A personal macOS tool for accounting for a working day across several projects a
 ## Hints
 
 - Source (v1): `git log` of each linked repo, filtered to the user's git author email, for the period an Entry covers or for the whole day.
+- The user's author email is `git config user.email` read in each repo, so a repo's own setting wins over the global `~/.gitconfig`. A repo with no email gives no Hints.
+- Commits on any branch count (merges don't), by commit date.
 - Shown beside the capture panel during a Bonk ("3 commits to ClientGiant API"), and in the Review.
 - A Hint is never turned into an Entry automatically.
 - Second step after v1: pull requests opened, merged or reviewed, via `gh`.

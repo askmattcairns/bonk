@@ -1,4 +1,5 @@
 import BonkCore
+import BonkGit
 import SwiftUI
 
 @main
@@ -49,10 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
     private var bonkStatusItem: BonkStatusItem?
 
-    /// The data folder for the current Settings, aware of Away still going on.
+    /// The data folder for the current Settings, aware of Away still going on,
+    /// reading Hints from linked repos with `git`.
     private var folder: DataFolder {
         let folder = preferences.folder
-        return DataFolder(url: folder.url, settings: folder.settings, activity: activity)
+        return DataFolder(url: folder.url, settings: folder.settings, activity: activity, git: GitLog())
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

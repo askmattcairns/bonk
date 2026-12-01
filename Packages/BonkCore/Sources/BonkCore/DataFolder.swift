@@ -11,6 +11,8 @@ public struct DataFolder: Sendable {
     public let settings: Settings
     /// When the Mac was in use; nil if unknown (the CLI).
     public let activity: (any ActivityProvider)?
+    /// Where Hints come from; nil if git activity isn't read (no Hints).
+    public let git: (any GitHistory)?
     let clock: @Sendable () -> Date
 
     /// - Parameters:
@@ -21,15 +23,18 @@ public struct DataFolder: Sendable {
     ///   - activity: when the Mac was locked or idle, so an Away period still going
     ///     on holds back the Bonk clock. Ended stretches reach the day file through
     ///     `recordAway(_:)`.
+    ///   - git: reads commits in linked repos, for Hints.
     public init(
         url: URL,
         clock: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current,
         settings: Settings = Settings(),
-        activity: (any ActivityProvider)? = nil
+        activity: (any ActivityProvider)? = nil,
+        git: (any GitHistory)? = nil
     ) {
         self.url = url
         self.activity = activity
+        self.git = git
         self.clock = clock
         self.calendar = calendar
         self.settings = settings

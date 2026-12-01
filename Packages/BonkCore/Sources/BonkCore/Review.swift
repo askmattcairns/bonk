@@ -34,6 +34,8 @@ public struct Review: Sendable {
     public let unknownProjects: [String]
     /// Lines in the day file that don't parse; they are kept untouched.
     public let unparsedLines: [UnparsedLine]
+    /// The day's Hints: the user's commits that day in linked repos, by Project.
+    public let hints: [ProjectHints]
     /// The day's Thoughts for triage: captured that day and still Kept, or
     /// triaged Done or Dropped that day, in `inbox.md` order.
     public let thoughts: [Thought]
@@ -56,7 +58,17 @@ extension DataFolder {
             isClosed: log.isClosed,
             unknownProjects: try unknownProjects(in: log),
             unparsedLines: log.unparsedLines,
+            hints: try hints(on: day),
             thoughts: try reviewThoughts(of: day))
+    }
+
+    /// Hints for the whole of `day`, up to now.
+    private func hints(on day: Day) throws -> [ProjectHints] {
+        guard let start = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)),
+              let next = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let end = min(next, clock())
+        guard end > start else { return [] }
+        return try hints(during: DateInterval(start: start, end: end))
     }
 
     /// Work-hours minutes of `day` covered by neither an Entry nor Away. Entries

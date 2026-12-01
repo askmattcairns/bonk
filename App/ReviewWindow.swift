@@ -186,6 +186,7 @@ struct ReviewView: View {
     private func sections(_ review: Review) -> some View {
         ReviewTotals(review: review)
         ReviewLog(review: review)
+        ReviewHints(hints: review.hints)
         ReviewThoughts(thoughts: review.thoughts, triage: model.triage)
         if !review.unknownProjects.isEmpty {
             ReviewSection(title: "Unknown Projects") {
@@ -238,6 +239,32 @@ private struct ReviewTotals: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             // Rounded to the nearest 15 minutes, like time per Project.
             Text(ProjectTime(project: title, minutes: minutes).rounded).font(.title2.monospacedDigit())
+        }
+    }
+}
+
+/// The day's Hints: my commits in linked repos, by Project. Read only.
+private struct ReviewHints: View {
+    let hints: [ProjectHints]
+
+    var body: some View {
+        ReviewSection(title: "Hints") {
+            if hints.isEmpty {
+                Text("No commits in linked repos this day.").foregroundStyle(.secondary)
+            }
+            ForEach(hints, id: \.project) { group in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(group.project).font(.body.weight(.semibold))
+                    ForEach(group.commits, id: \.hash) { commit in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(commit.date.formatted(date: .omitted, time: .shortened))
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text(commit.subject)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
         }
     }
 }
