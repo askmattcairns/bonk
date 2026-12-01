@@ -36,6 +36,16 @@ struct AddThoughtTests {
         #expect(fixture.read("inbox.md") == nil)
     }
 
+    @Test("refuses an Archived Project and writes nothing")
+    func archivedProject() throws {
+        let fixture = Fixture(now: "2026-12-01 10:58")
+        fixture.write("projects.md", "- Old (archived)\n")
+        #expect(throws: BonkError.archivedProject("Old")) {
+            try fixture.folder.addThought("x", project: "old")
+        }
+        #expect(fixture.read("inbox.md") == nil)
+    }
+
     @Test("refuses blank text and writes nothing")
     func blankText() throws {
         let fixture = Fixture(now: "2026-12-01 10:58")

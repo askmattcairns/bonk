@@ -56,7 +56,8 @@ extension DataFolder {
     /// - Parameter project: optional; a Project name or Alias from `projects.md`,
     ///   or Admin, matched case-insensitively. The Thought records the listed name.
     /// - Throws: `BonkError.emptyThought` if `text` is blank;
-    ///   `BonkError.unknownProject` if no Project answers to `project`.
+    ///   `BonkError.unknownProject` if no Project answers to `project`;
+    ///   `BonkError.archivedProject` if it is archived.
     @discardableResult
     public func addThought(_ text: String, project: String? = nil) throws -> Thought {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -66,6 +67,7 @@ extension DataFolder {
             guard let resolved = try projects().project(named: project) else {
                 throw BonkError.unknownProject(project)
             }
+            guard !resolved.isArchived else { throw BonkError.archivedProject(resolved.name) }
             name = resolved.name
         }
         let thought = Thought(text: text, project: name, state: .kept(captured: Day(clock(), in: calendar)))
