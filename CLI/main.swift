@@ -34,6 +34,14 @@ do {
         for entry in log.entries {
             print(entry)
         }
+        let times = try folder.timeByProject()
+        if !times.isEmpty {
+            print("")
+            let width = times.map(\.project.count).max()!
+            for time in times {
+                print("\(time.project.padding(toLength: width, withPad: " ", startingAt: 0))  \(time.rounded)")
+            }
+        }
     default:
         var words: [String] = []
         var project: String?

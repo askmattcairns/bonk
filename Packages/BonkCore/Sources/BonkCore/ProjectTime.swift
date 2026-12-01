@@ -1,0 +1,61 @@
+import Foundation
+
+/// Rough time spent on one Project in a day: the sum of what its Entries cover.
+public struct ProjectTime: Hashable, Sendable {
+    public let project: String
+    /// Exact minutes covered by the Project's Entries.
+    public let minutes: Int
+
+    public init(project: String, minutes: Int) {
+        self.project = project
+        self.minutes = minutes
+    }
+
+    /// `minutes` rounded to the nearest 15 minutes, for display.
+    public var roundedMinutes: Int {
+        (minutes + 7) / 15 * 15
+    }
+
+    /// The rounded time, written like `45m`, `1h` or `2h 30m`.
+    public var rounded: String {
+        let hours = roundedMinutes / 60
+        let rest = roundedMinutes % 60
+        switch (hours, rest) {
+        case (0, _): return "\(rest)m"
+        case (_, 0): return "\(hours)h"
+        default: return "\(hours)h \(rest)m"
+        }
+    }
+}
+
+extension DataFolder {
+    /// Rough time per Project for today, most time first.
+    ///
+    /// Each Entry covers the time from the previous Entry up to its own time.
+    /// The first Entry covers from the work-hours start or the first activity,
+    /// whichever is later; a first Entry made before then covers nothing.
+    /// Entries outside work hours count like any other.
+    ///
+    /// - Parameter firstActivity: when the Mac was first active today, if known.
+    ///   This is the seam for the Away/activity provider; nil means unknown, and
+    ///   the first Entry covers from the work-hours start.
+    public func timeByProject(firstActivity: TimeOfDay? = nil) throws -> [ProjectTime] {
+        var start = max(settings.workHours.start, firstActivity ?? settings.workHours.start).minutes
+        var totals: [String: Int] = [:]
+        var order: [String] = []
+        for entry in try today().entries {
+            let end = entry.time.minutes
+            if totals[entry.project] == nil { order.append(entry.project) }
+            totals[entry.project, default: 0] += max(0, end - start)
+            start = end
+        }
+        return order.enumerated()
+            .sorted { (totals[$0.element]!, -$0.offset) > (totals[$1.element]!, -$1.offset) }
+            .map { ProjectTime(project: $0.element, minutes: totals[$0.element]!) }
+    }
+}
+
+extension TimeOfDay {
+    /// Minutes since midnight.
+    var minutes: Int { hour * 60 + minute }
+}
