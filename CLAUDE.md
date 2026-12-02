@@ -22,6 +22,7 @@ open build/DerivedData/Build/Products/Debug/Bonk.app
 build/DerivedData/Build/Products/Debug/bonk --version
 ```
 
+- Install and packaging: `scripts/install.sh` (Release build into `/Applications` and `~/.local/bin`) and `scripts/make-dmg.sh` (`build/Bonk-<version>.dmg`). See `README.md`. The installed copy opens at login, so quit it before running a Debug build.
 - Domain logic goes in `BonkCore`, built test-first with Swift Testing. The app and the CLI go through its facade, `DataFolder`.
 - The app is menu-bar only (`LSUIElement`), so it has no Dock icon; quit it from its menu.
 
