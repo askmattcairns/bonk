@@ -38,6 +38,15 @@ final class BonkStatusItem: NSObject {
         isDue ? show() : hide()
     }
 
+    /// The usual brain symbol, tinted orange instead of drawn as a monochrome
+    /// template, so a due Bonk stands out without changing the icon.
+    private static let dueImage: NSImage? = {
+        let image = NSImage(systemSymbolName: "brain.filled.head.profile", accessibilityDescription: "Bonk due")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))
+        image?.isTemplate = false
+        return image
+    }()
+
     private func show() {
         guard item == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -47,7 +56,7 @@ final class BonkStatusItem: NSObject {
         item.autosaveName = "BonkDue"
         item.isVisible = true
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "hammer.circle.fill", accessibilityDescription: "Bonk due")
+            button.image = Self.dueImage
             button.toolTip = "Bonk: what have you been working on?"
             button.target = self
             button.action = #selector(clicked)
