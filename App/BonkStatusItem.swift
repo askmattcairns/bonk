@@ -41,6 +41,11 @@ final class BonkStatusItem: NSObject {
     private func show() {
         guard item == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // Without its own autosave name this item shares "Item-0" with the
+        // MenuBarExtra, whose removal (isInserted: false) saves "Item-0" as
+        // hidden, so the due icon would start hidden too.
+        item.autosaveName = "BonkDue"
+        item.isVisible = true
         if let button = item.button {
             button.image = NSImage(systemSymbolName: "hammer.circle.fill", accessibilityDescription: "Bonk due")
             button.toolTip = "Bonk: what have you been working on?"
